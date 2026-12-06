@@ -1,0 +1,1127 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — Personal Management Application
+// Project: myminiprojectlsy | Database: (default) [Standard]
+// ===============================================================
+//
+// 1. users/{uid} (Auth Profile + Biometrics + MoneyManagement Settings)
+//    Fields (optional on merge writes, strictly validated when present):
+//      - email: string (<=320, "" or valid email matching auth token)
+//      - displayName: string (<=120), photoURL: string ("", "-", or http(s) <=2048)
+//      - phone: string (<=32), gender: 'Male'|'Female'|'', birthDate: "" or DD/MM/YYYY
+//      - biometrics: map (non-sensitive device capability metadata + timestamps)
+//      - moneySettings: map (safetyLevelSen, dailyEstimateSen, currency=='MYR',
+//        lastSnapshotMonth, aiConsent, aiUsage, lastWarningKey)
+//      - createdAt: timestamp (immutable once set), updatedAt: timestamp
+//    Trade-off: Authenticated read required by TaskManagement's email/displayName
+//    user lookups (`findRegisteredUserByEmail`, `dispatchCommentMentionNotifications`).
+//
+// 2. users/{uid}/{subcollection}/{docId} (MoneyManagement — strictly owner-only)
+//    - accounts/{id}: name, accountType, balanceSen, includeInForecast, createdAt (immutable)
+//    - transactions/{id}: type, title, amountSen, category, note, date, accountId,
+//      toAccountId?, holdingId?, recurringId?, paidDueDate?, isRecurring,
+//      debtAllocation?, debtInterest?, realisedPLSen?, units?, costChangeSen?,
+//      entryMethod, oneOff?, startDate (immutable), updatedDate, Comments, CreatedUser
+//    - recurringItems/{id}: kind, title, amountSen, accountId, category, frequency,
+//      dayOfMonth, dayOfWeek, nextDueDate, endDate, source, active, deleted, createdAt
+//      (fixed doc 'debtPlan' also allows soft-delete tombstone {active:false, deleted:true})
+//    - holdings/{id}: name, assetType, symbol, quantity, totalCostSen, currentPrice,
+//      priceSource, priceUpdatedAt, realisedPLSen, createdAt (immutable)
+//    - debts/{id}: name, debtType, balanceSen, annualRate, minPaymentType,
+//      minPaymentSen, minPaymentPercent, lastPaidAt, active, createdAt (immutable)
+//    - repaymentPlans/{id}: strategy, monthlyBudgetSen, order, months,
+//      totalInterestSen, debtFreeDate, accountId, dayOfMonth, createdAt
+//    - netWorthSnapshots/{YYYY-MM}: netWorthSen, cashSen, investmentsSen, debtsSen, createdAt
+//    - dashboardRecords/{YYYY-MM}: month, status, flow totals/pcts, transactionCount,
+//      categories, topExpenses, asOf, net-worth fields, accounts, debts, forecast, createdAt, updatedAt
+//
+// 3. HealthFitness Top-Level Collections (strictly owner-only)
+//    - HealthExercise/{id}: type, durationMin, intensity, rpe, note?, date, createdDate (immutable), updatedDate, CreatedUser
+//    - HealthMeal/{id}: foodName, slot, servings, kcal, proteinG, carbsG, fatG, confirmed,
+//      imageURL? (https or JPEG data URI <=200KB), date, createdDate (immutable), updatedDate, CreatedUser
+//    - HealthSleep/{uid}_{date}: hours, quality, date, createdDate, updatedDate, CreatedUser
+//    - HealthWeight/{uid}_{date}: kg, date, createdDate, updatedDate, CreatedUser
+//    - HealthFeedback/{uid}_{date}: feeling, date, createdDate, updatedDate, CreatedUser
+//    - HealthGoal/{uid}: goalType, dailyKcal, dailyProteinG, sleepHours, workoutsPerWeek,
+//      reminderTime, targetWeightKg?, updatedDate, CreatedUser
+//
+// 4. TaskManagement Top-Level Collections
+//    - TaskCategory/{id}: owner-only (CreatedUser.CreatedUserId == uid)
+//    - TaskProject/{ownerUid}: owner full read/write; invited/accepted members (up to 12
+//      members per project across up to 8 extraProjects) may get & self-accept/self-decline
+//      without role escalation or editing other members/settings. Collection list denied.
+//    - ProjectInvitation/{id}: created by owner (pending); receiver may only accept/decline
+//      pending invite; owner may revoke (-> declined) or update role.
+//      Trade-off: Authenticated read required by `sendProjectInvitation` duplicate query
+//      `where("receiverUid", "==", targetUid)` (which omits ownerUid).
+//    - TaskMention/{id}: sender creates (read==false); receiver reads, marks read=true, deletes.
+//    - Task/{id}: read by creator, projectOwner, memberEmails member, or accepted collaborator
+//      of owner (for `respondToProjectInvitation` memberEmails backfill); create by owner or
+//      accepted Editor; update RBAC-enforced (Owner full, Editor content-only with permission
+//      lockdown, Commenter comments-only, accepted member self-email backfill only); delete by
+//      Owner or accepted Editor.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Core Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function hasExactFields(data, fields) {
+      return data.keys().hasAll(fields) && data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() <= 320 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string && url.size() <= 2048 &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isIsoDate(val) {
+      return val is string && val.matches("^\\d{4}-\\d{2}-\\d{2}$");
+    }
+
+    function isYearMonth(val) {
+      return val is string && val.matches("^\\d{4}-\\d{2}$");
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function optStr(data, field, minLen, maxLen) {
+      return !(field in data) || isStr(data[field], minLen, maxLen);
+    }
+
+    function nullStr(data, field, maxLen) {
+      return !(field in data) || data[field] == null || isStr(data[field], 0, maxLen);
+    }
+
+    function isNum(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    function nullNum(data, field, minVal, maxVal) {
+      return !(field in data) || data[field] == null || isNum(data[field], minVal, maxVal);
+    }
+
+    function isSen(val) {
+      return isNum(val, -100000000000, 100000000000);
+    }
+
+    function isNonNegSen(val) {
+      return isNum(val, 0, 100000000000);
+    }
+
+    function isMs(val) {
+      return isNum(val, 0, 99999999999999);
+    }
+
+    function isValidList(val, maxSize) {
+      return val is list && val.size() <= maxSize;
+    }
+
+    function optList(data, field, maxSize) {
+      return !(field in data) || isValidList(data[field], maxSize);
+    }
+
+    function isValidCreatedUser(cu, expectedUid) {
+      return cu is map &&
+        cu.keys().hasAll(['CreatedUserId']) &&
+        cu.keys().hasOnly(['CreatedUserId', 'CreatedUserName', 'CreatedUserPhoto']) &&
+        cu.CreatedUserId is string && cu.CreatedUserId == expectedUid &&
+        (!('CreatedUserName' in cu) || cu.CreatedUserName == null || isStr(cu.CreatedUserName, 0, 120)) &&
+        (!('CreatedUserPhoto' in cu) || cu.CreatedUserPhoto == null || isStr(cu.CreatedUserPhoto, 0, 2048));
+    }
+
+    function isValidCreatedUserShape(cu) {
+      return cu is map &&
+        cu.keys().hasAll(['CreatedUserId']) &&
+        cu.keys().hasOnly(['CreatedUserId', 'CreatedUserName', 'CreatedUserPhoto']) &&
+        isStr(cu.CreatedUserId, 1, 128) &&
+        (!('CreatedUserName' in cu) || cu.CreatedUserName == null || isStr(cu.CreatedUserName, 0, 120)) &&
+        (!('CreatedUserPhoto' in cu) || cu.CreatedUserPhoto == null || isStr(cu.CreatedUserPhoto, 0, 2048));
+    }
+
+    // ===============================================================
+    // Domain Validators — 1. Users & Auth Profile
+    // ===============================================================
+
+    function isValidBiometricsMap(bio) {
+      return bio is map &&
+        bio.keys().hasOnly([
+          'enabled', 'hasHardware', 'isEnrolled', 'securityLevel',
+          'supportedTypes', 'availableMethods', 'rawTypeValues', 'platform',
+          'enrolledAt', 'updatedAt', 'lastBiometricLoginAt'
+        ]) &&
+        (!('enabled' in bio) || bio.enabled is bool) &&
+        (!('hasHardware' in bio) || bio.hasHardware is bool) &&
+        (!('isEnrolled' in bio) || bio.isEnrolled is bool) &&
+        (!('securityLevel' in bio) || isNum(bio.securityLevel, 0, 10)) &&
+        optList(bio, 'supportedTypes', 10) &&
+        optList(bio, 'availableMethods', 10) &&
+        optList(bio, 'rawTypeValues', 10) &&
+        optStr(bio, 'platform', 1, 32) &&
+        (!('enrolledAt' in bio) || bio.enrolledAt is timestamp) &&
+        (!('updatedAt' in bio) || bio.updatedAt is timestamp) &&
+        (!('lastBiometricLoginAt' in bio) || bio.lastBiometricLoginAt is timestamp);
+    }
+
+    function isValidAiUsageMap(usage) {
+      return usage is map &&
+        usage.keys().hasOnly(['date', 'count']) &&
+        optStr(usage, 'date', 0, 16) &&
+        (!('count' in usage) || isNum(usage.count, 0, 100000));
+    }
+
+    function isValidMoneySettingsMap(ms) {
+      return ms is map &&
+        ms.keys().hasOnly([
+          'safetyLevelSen', 'dailyEstimateSen', 'currency',
+          'lastSnapshotMonth', 'aiConsent', 'aiUsage', 'lastWarningKey'
+        ]) &&
+        (!('safetyLevelSen' in ms) || isNonNegSen(ms.safetyLevelSen)) &&
+        (!('dailyEstimateSen' in ms) || isNonNegSen(ms.dailyEstimateSen)) &&
+        (!('currency' in ms) || ms.currency == 'MYR') &&
+        (!('lastSnapshotMonth' in ms) || (ms.lastSnapshotMonth is string && (ms.lastSnapshotMonth == '' || isYearMonth(ms.lastSnapshotMonth)))) &&
+        (!('aiConsent' in ms) || ms.aiConsent is bool) &&
+        (!('aiUsage' in ms) || isValidAiUsageMap(ms.aiUsage)) &&
+        optStr(ms, 'lastWarningKey', 0, 128);
+    }
+
+    function isValidUserDoc(data) {
+      return data.keys().size() > 0 &&
+        data.keys().hasOnly([
+          'email', 'displayName', 'photoURL', 'phone', 'gender',
+          'birthDate', 'biometrics', 'moneySettings', 'createdAt', 'updatedAt'
+        ]) &&
+        (!('email' in data) || (
+          data.email is string && data.email.size() <= 320 &&
+          (data.email == '' || (
+            isValidEmail(data.email) &&
+            (!('email' in request.auth.token) || !(request.auth.token.email is string) ||
+             data.email.lower() == request.auth.token.email.lower())
+          ))
+        )) &&
+        optStr(data, 'displayName', 0, 120) &&
+        (!('photoURL' in data) || (
+          data.photoURL is string && data.photoURL.size() <= 2048 &&
+          (data.photoURL == '' || data.photoURL == '-' || isValidUrl(data.photoURL))
+        )) &&
+        optStr(data, 'phone', 0, 32) &&
+        (!('gender' in data) || data.gender in ['Male', 'Female', '']) &&
+        (!('birthDate' in data) || (
+          data.birthDate is string && data.birthDate.size() <= 20 &&
+          (data.birthDate == '' || data.birthDate.matches("^\\d{2}/\\d{2}/\\d{4}$"))
+        )) &&
+        (!('biometrics' in data) || isValidBiometricsMap(data.biometrics)) &&
+        (!('moneySettings' in data) || isValidMoneySettingsMap(data.moneySettings)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // ===============================================================
+    // Domain Validators — 2. MoneyManagement Subcollections
+    // ===============================================================
+
+    function isValidMoneyAccount(data) {
+      return hasExactFields(data, ['name', 'accountType', 'balanceSen', 'includeInForecast', 'createdAt']) &&
+        isStr(data.name, 1, 100) &&
+        data.accountType in ['cash', 'bank', 'ewallet'] &&
+        isSen(data.balanceSen) &&
+        data.includeInForecast is bool &&
+        isMs(data.createdAt);
+    }
+
+    function isValidMoneyTransaction(data, uid) {
+      return data.keys().hasAll([
+          'type', 'title', 'amountSen', 'category', 'note', 'date', 'accountId',
+          'isRecurring', 'entryMethod', 'startDate', 'updatedDate', 'Comments', 'CreatedUser'
+        ]) &&
+        data.keys().hasOnly([
+          'type', 'title', 'amountSen', 'category', 'note', 'date', 'accountId',
+          'toAccountId', 'holdingId', 'recurringId', 'paidDueDate', 'isRecurring',
+          'debtAllocation', 'debtInterest', 'realisedPLSen', 'units', 'costChangeSen',
+          'entryMethod', 'oneOff', 'startDate', 'updatedDate', 'Comments', 'CreatedUser'
+        ]) &&
+        data.type in ['income', 'expense', 'transfer', 'investBuy', 'investSell'] &&
+        isStr(data.title, 0, 200) &&
+        isNonNegSen(data.amountSen) &&
+        isStr(data.category, 0, 100) &&
+        isStr(data.note, 0, 1000) &&
+        isIsoDate(data.date) &&
+        isStr(data.accountId, 0, 128) &&
+        nullStr(data, 'toAccountId', 128) &&
+        nullStr(data, 'holdingId', 128) &&
+        nullStr(data, 'recurringId', 128) &&
+        nullStr(data, 'paidDueDate', 32) &&
+        data.isRecurring is bool &&
+        (!('debtAllocation' in data) || data.debtAllocation == null || (data.debtAllocation is map && data.debtAllocation.size() <= 100)) &&
+        (!('debtInterest' in data) || data.debtInterest == null || (data.debtInterest is map && data.debtInterest.size() <= 100)) &&
+        nullNum(data, 'realisedPLSen', -100000000000, 100000000000) &&
+        nullNum(data, 'units', -1000000000, 100000000000) &&
+        nullNum(data, 'costChangeSen', -100000000000, 100000000000) &&
+        data.entryMethod in ['manual', 'receipt'] &&
+        (!('oneOff' in data) || data.oneOff is bool) &&
+        isMs(data.startDate) &&
+        isMs(data.updatedDate) &&
+        isValidList(data.Comments, 200) &&
+        isValidCreatedUser(data.CreatedUser, uid);
+    }
+
+    function isValidMoneyRecurringItem(data, itemId) {
+      return (
+        // Allow cancelRepaymentPlan soft-delete tombstone on fixed doc 'debtPlan'
+        itemId == 'debtPlan' && hasExactFields(data, ['active', 'deleted']) &&
+        data.active == false && data.deleted == true
+      ) || (
+        hasExactFields(data, [
+          'kind', 'title', 'amountSen', 'accountId', 'category', 'frequency',
+          'dayOfMonth', 'dayOfWeek', 'nextDueDate', 'endDate', 'source',
+          'active', 'deleted', 'createdAt'
+        ]) &&
+        data.kind in ['income', 'bill'] &&
+        isStr(data.title, 1, 200) &&
+        isNonNegSen(data.amountSen) &&
+        isStr(data.accountId, 0, 128) &&
+        isStr(data.category, 0, 100) &&
+        data.frequency in ['monthly', 'weekly', 'once'] &&
+        isNum(data.dayOfMonth, 0, 31) &&
+        isNum(data.dayOfWeek, 0, 6) &&
+        isIsoDate(data.nextDueDate) &&
+        (data.endDate == null || isIsoDate(data.endDate)) &&
+        data.source in ['user', 'debtPlan'] &&
+        data.active is bool &&
+        data.deleted is bool &&
+        isMs(data.createdAt)
+      );
+    }
+
+    function isValidMoneyHolding(data) {
+      return hasExactFields(data, [
+          'name', 'assetType', 'symbol', 'quantity', 'totalCostSen',
+          'currentPrice', 'priceSource', 'priceUpdatedAt', 'realisedPLSen', 'createdAt'
+        ]) &&
+        isStr(data.name, 1, 120) &&
+        data.assetType in ['stock', 'unitTrust', 'asb', 'gold', 'crypto'] &&
+        isStr(data.symbol, 0, 50) &&
+        isNum(data.quantity, -1000000, 100000000000) &&
+        isSen(data.totalCostSen) &&
+        isNonNegSen(data.currentPrice) &&
+        data.priceSource in ['api', 'manual', 'fixed'] &&
+        isMs(data.priceUpdatedAt) &&
+        isSen(data.realisedPLSen) &&
+        isMs(data.createdAt);
+    }
+
+    function isValidMoneyDebt(data) {
+      return hasExactFields(data, [
+          'name', 'debtType', 'balanceSen', 'annualRate', 'minPaymentType',
+          'minPaymentSen', 'minPaymentPercent', 'lastPaidAt', 'active', 'createdAt'
+        ]) &&
+        isStr(data.name, 1, 120) &&
+        data.debtType in ['creditCard', 'carLoan', 'ptptn', 'personal', 'other'] &&
+        isNonNegSen(data.balanceSen) &&
+        isNum(data.annualRate, 0, 500) &&
+        data.minPaymentType in ['fixed', 'percent'] &&
+        isNonNegSen(data.minPaymentSen) &&
+        isNum(data.minPaymentPercent, 0, 100) &&
+        isMs(data.lastPaidAt) &&
+        data.active is bool &&
+        isMs(data.createdAt);
+    }
+
+    function isValidRepaymentPlan(data) {
+      return hasExactFields(data, [
+          'strategy', 'monthlyBudgetSen', 'order', 'months',
+          'totalInterestSen', 'debtFreeDate', 'accountId', 'dayOfMonth', 'createdAt'
+        ]) &&
+        data.strategy in ['avalanche', 'snowball'] &&
+        isNum(data.monthlyBudgetSen, 1, 100000000000) &&
+        isValidList(data.order, 100) &&
+        isNum(data.months, 0, 1200) &&
+        isNonNegSen(data.totalInterestSen) &&
+        isStr(data.debtFreeDate, 0, 32) &&
+        isStr(data.accountId, 0, 128) &&
+        isNum(data.dayOfMonth, 1, 31) &&
+        isMs(data.createdAt);
+    }
+
+    function isValidNetWorthSnapshot(data, monthId) {
+      return isYearMonth(monthId) &&
+        hasExactFields(data, ['netWorthSen', 'cashSen', 'investmentsSen', 'debtsSen', 'createdAt']) &&
+        isSen(data.netWorthSen) && isSen(data.cashSen) &&
+        isSen(data.investmentsSen) && isSen(data.debtsSen) &&
+        isMs(data.createdAt);
+    }
+
+    function isValidDashboardForecast(fc) {
+      return fc == null || (
+        fc is map &&
+        fc.keys().hasOnly(['state', 'safeDailySen', 'safetyLevelSen', 'lowestDate', 'lowestBalanceSen']) &&
+        optStr(fc, 'state', 0, 32) &&
+        (!('safeDailySen' in fc) || isSen(fc.safeDailySen)) &&
+        (!('safetyLevelSen' in fc) || isSen(fc.safetyLevelSen)) &&
+        nullStr(fc, 'lowestDate', 32) &&
+        nullNum(fc, 'lowestBalanceSen', -100000000000, 100000000000)
+      );
+    }
+
+    function isValidDashboardRecord(data, monthId) {
+      return isYearMonth(monthId) &&
+        data.keys().hasAll([
+          'month', 'status', 'incomeSen', 'spentSen', 'investedSen', 'savedSen',
+          'transactionCount', 'categories', 'topExpenses', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'month', 'status', 'incomeSen', 'spentSen', 'investedSen', 'savedSen',
+          'spentPct', 'investedPct', 'savedPct', 'spentChangePct', 'transactionCount',
+          'categories', 'topExpenses', 'asOf', 'cashSen', 'investmentsSen',
+          'debtsSen', 'netWorthSen', 'accounts', 'debts', 'forecast',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.month == monthId &&
+        data.status in ['inProgress', 'closed'] &&
+        isSen(data.incomeSen) && isSen(data.spentSen) &&
+        isSen(data.investedSen) && isSen(data.savedSen) &&
+        nullNum(data, 'spentPct', -1000000, 1000000) &&
+        nullNum(data, 'investedPct', -1000000, 1000000) &&
+        nullNum(data, 'savedPct', -1000000, 1000000) &&
+        nullNum(data, 'spentChangePct', -1000000, 1000000) &&
+        isNum(data.transactionCount, 0, 1000000) &&
+        isValidList(data.categories, 100) &&
+        isValidList(data.topExpenses, 50) &&
+        nullStr(data, 'asOf', 32) &&
+        nullNum(data, 'cashSen', -100000000000, 100000000000) &&
+        nullNum(data, 'investmentsSen', -100000000000, 100000000000) &&
+        nullNum(data, 'debtsSen', -100000000000, 100000000000) &&
+        nullNum(data, 'netWorthSen', -100000000000, 100000000000) &&
+        (!('accounts' in data) || data.accounts == null || isValidList(data.accounts, 100)) &&
+        (!('debts' in data) || data.debts == null || isValidList(data.debts, 100)) &&
+        (!('forecast' in data) || isValidDashboardForecast(data.forecast)) &&
+        isMs(data.createdAt) && isMs(data.updatedAt);
+    }
+
+    // ===============================================================
+    // Domain Validators — 3. HealthFitness Collections
+    // ===============================================================
+
+    function isValidHealthExercise(data) {
+      return data.keys().hasAll([
+          'type', 'durationMin', 'intensity', 'rpe', 'date', 'createdDate', 'updatedDate', 'CreatedUser'
+        ]) &&
+        data.keys().hasOnly([
+          'type', 'durationMin', 'intensity', 'rpe', 'note', 'date', 'createdDate', 'updatedDate', 'CreatedUser'
+        ]) &&
+        isStr(data.type, 1, 80) &&
+        isNum(data.durationMin, 1, 1440) &&
+        data.intensity in ['easy', 'moderate', 'hard'] &&
+        isNum(data.rpe, 1, 10) &&
+        optStr(data, 'note', 0, 1000) &&
+        isIsoDate(data.date) &&
+        isMs(data.createdDate) && isMs(data.updatedDate) &&
+        isValidCreatedUser(data.CreatedUser, request.auth.uid);
+    }
+
+    function isValidHealthMeal(data) {
+      return data.keys().hasAll([
+          'foodName', 'slot', 'servings', 'kcal', 'proteinG', 'carbsG',
+          'fatG', 'confirmed', 'date', 'createdDate', 'updatedDate', 'CreatedUser'
+        ]) &&
+        data.keys().hasOnly([
+          'foodName', 'slot', 'servings', 'kcal', 'proteinG', 'carbsG',
+          'fatG', 'confirmed', 'imageURL', 'date', 'createdDate', 'updatedDate', 'CreatedUser'
+        ]) &&
+        isStr(data.foodName, 1, 150) &&
+        data.slot in ['breakfast', 'lunch', 'dinner', 'snack'] &&
+        isNum(data.servings, 0.01, 100) &&
+        isNum(data.kcal, 0, 50000) &&
+        isNum(data.proteinG, 0, 5000) && isNum(data.carbsG, 0, 5000) && isNum(data.fatG, 0, 5000) &&
+        data.confirmed is bool &&
+        (!('imageURL' in data) || (
+          data.imageURL is string && data.imageURL.size() <= 200000 &&
+          (data.imageURL == '' || data.imageURL.matches("^(https?://|data:image/).*"))
+        )) &&
+        isIsoDate(data.date) &&
+        isMs(data.createdDate) && isMs(data.updatedDate) &&
+        isValidCreatedUser(data.CreatedUser, request.auth.uid);
+    }
+
+    function isValidHealthSleep(data, docId) {
+      return hasExactFields(data, ['hours', 'quality', 'date', 'createdDate', 'updatedDate', 'CreatedUser']) &&
+        isNum(data.hours, 0, 24) && isNum(data.quality, 1, 5) &&
+        isIsoDate(data.date) && docId == request.auth.uid + '_' + data.date &&
+        isMs(data.createdDate) && isMs(data.updatedDate) &&
+        isValidCreatedUser(data.CreatedUser, request.auth.uid);
+    }
+
+    function isValidHealthWeight(data, docId) {
+      return hasExactFields(data, ['kg', 'date', 'createdDate', 'updatedDate', 'CreatedUser']) &&
+        isNum(data.kg, 10, 500) &&
+        isIsoDate(data.date) && docId == request.auth.uid + '_' + data.date &&
+        isMs(data.createdDate) && isMs(data.updatedDate) &&
+        isValidCreatedUser(data.CreatedUser, request.auth.uid);
+    }
+
+    function isValidHealthFeedback(data, docId) {
+      return hasExactFields(data, ['feeling', 'date', 'createdDate', 'updatedDate', 'CreatedUser']) &&
+        data.feeling in ['too_hard', 'just_right', 'too_easy'] &&
+        isIsoDate(data.date) && docId == request.auth.uid + '_' + data.date &&
+        isMs(data.createdDate) && isMs(data.updatedDate) &&
+        isValidCreatedUser(data.CreatedUser, request.auth.uid);
+    }
+
+    function isValidHealthGoal(data, uid) {
+      return data.keys().hasAll([
+          'goalType', 'dailyKcal', 'dailyProteinG', 'sleepHours',
+          'workoutsPerWeek', 'reminderTime', 'updatedDate', 'CreatedUser'
+        ]) &&
+        data.keys().hasOnly([
+          'goalType', 'dailyKcal', 'dailyProteinG', 'sleepHours',
+          'workoutsPerWeek', 'reminderTime', 'targetWeightKg', 'updatedDate', 'CreatedUser'
+        ]) &&
+        data.goalType in ['lose_weight', 'build_muscle', 'improve_fitness', 'stay_healthy'] &&
+        isNum(data.dailyKcal, 500, 10000) && isNum(data.dailyProteinG, 0, 1000) &&
+        isNum(data.sleepHours, 1, 24) && isNum(data.workoutsPerWeek, 0, 21) &&
+        isStr(data.reminderTime, 0, 10) &&
+        (!('targetWeightKg' in data) || isNum(data.targetWeightKg, 0, 500)) &&
+        isMs(data.updatedDate) &&
+        isValidCreatedUser(data.CreatedUser, uid);
+    }
+
+    // ===============================================================
+    // Domain Validators & Membership Helpers — 4. TaskManagement
+    // ===============================================================
+
+    function isValidProjectRole(role) {
+      return role in ['Project admin', 'Editor', 'Commenter', 'Viewer'];
+    }
+
+    function isValidTaskCategory(data) {
+      return hasExactFields(data, ['categoryName', 'categoryDescription', 'startDate', 'updatedDate', 'CreatedUser']) &&
+        isStr(data.categoryName, 1, 80) && isStr(data.categoryDescription, 0, 500) &&
+        isMs(data.startDate) && isMs(data.updatedDate) &&
+        isValidCreatedUser(data.CreatedUser, request.auth.uid);
+    }
+
+    function isValidTaskProject(data) {
+      return data.keys().hasAll(['updatedDate']) &&
+        data.keys().hasOnly([
+          'projectName', 'projectDescription', 'isFavorite', 'accessScope',
+          'notifyOnTaskAdd', 'collaboratorRole', 'workspaceRole', 'ownerRole',
+          'members', 'extraProjects', 'readInboxIds', 'inboxClearedBeforeMs',
+          'notificationsEnabled', 'updatedDate'
+        ]) &&
+        optStr(data, 'projectName', 1, 120) &&
+        optStr(data, 'projectDescription', 0, 1000) &&
+        (!('isFavorite' in data) || data.isFavorite is bool) &&
+        (!('accessScope' in data) || data.accessScope in ['workspace', 'private']) &&
+        (!('notifyOnTaskAdd' in data) || data.notifyOnTaskAdd is bool) &&
+        (!('collaboratorRole' in data) || isValidProjectRole(data.collaboratorRole)) &&
+        (!('workspaceRole' in data) || isValidProjectRole(data.workspaceRole)) &&
+        (!('ownerRole' in data) || isValidProjectRole(data.ownerRole)) &&
+        optList(data, 'members', 50) &&
+        optList(data, 'extraProjects', 50) &&
+        optList(data, 'readInboxIds', 500) &&
+        (!('inboxClearedBeforeMs' in data) || isMs(data.inboxClearedBeforeMs)) &&
+        (!('notificationsEnabled' in data) || data.notificationsEnabled is bool) &&
+        isMs(data.updatedDate);
+    }
+
+    // Bounded CEL membership helpers (up to 12 members/project across up to 8 extraProjects)
+    function mMatch(e, u, acc, roles) {
+      return e is map && e.get('uid', '') == u &&
+        (!acc || e.get('inviteStatus', 'accepted') == 'accepted') &&
+        (roles.size() == 0 || e.get('role', '') in roles);
+    }
+
+    function mListHas(m, u, acc, roles) {
+      return m is list && (
+        (m.size() > 0 && mMatch(m[0], u, acc, roles)) ||
+        (m.size() > 1 && mMatch(m[1], u, acc, roles)) ||
+        (m.size() > 2 && mMatch(m[2], u, acc, roles)) ||
+        (m.size() > 3 && mMatch(m[3], u, acc, roles)) ||
+        (m.size() > 4 && mMatch(m[4], u, acc, roles)) ||
+        (m.size() > 5 && mMatch(m[5], u, acc, roles)) ||
+        (m.size() > 6 && mMatch(m[6], u, acc, roles)) ||
+        (m.size() > 7 && mMatch(m[7], u, acc, roles)) ||
+        (m.size() > 8 && mMatch(m[8], u, acc, roles)) ||
+        (m.size() > 9 && mMatch(m[9], u, acc, roles)) ||
+        (m.size() > 10 && mMatch(m[10], u, acc, roles)) ||
+        (m.size() > 11 && mMatch(m[11], u, acc, roles))
+      );
+    }
+
+    function epHas(ep, pid, u, acc, roles) {
+      return ep is map && (pid == '' || ep.get('id', '') == pid) &&
+        mListHas(ep.get('members', []), u, acc, roles);
+    }
+
+    function epsHave(ex, pid, u, acc, roles) {
+      return ex is list && (
+        (ex.size() > 0 && epHas(ex[0], pid, u, acc, roles)) ||
+        (ex.size() > 1 && epHas(ex[1], pid, u, acc, roles)) ||
+        (ex.size() > 2 && epHas(ex[2], pid, u, acc, roles)) ||
+        (ex.size() > 3 && epHas(ex[3], pid, u, acc, roles)) ||
+        (ex.size() > 4 && epHas(ex[4], pid, u, acc, roles)) ||
+        (ex.size() > 5 && epHas(ex[5], pid, u, acc, roles)) ||
+        (ex.size() > 6 && epHas(ex[6], pid, u, acc, roles)) ||
+        (ex.size() > 7 && epHas(ex[7], pid, u, acc, roles))
+      );
+    }
+
+    function isUserInTaskProjectData(pData, pid, u, acc, roles) {
+      return pData is map && (
+        ((pid == '' || pid == 'personal_todos') && mListHas(pData.get('members', []), u, acc, roles)) ||
+        (pid != 'personal_todos' && epsHave(pData.get('extraProjects', []), pid, u, acc, roles))
+      );
+    }
+
+    function isAcceptedCollaboratorInProject(ownerUid, pid, roles) {
+      return ownerUid is string && ownerUid.size() > 0 &&
+        exists(/databases/$(database)/documents/TaskProject/$(ownerUid)) &&
+        isUserInTaskProjectData(
+          get(/databases/$(database)/documents/TaskProject/$(ownerUid)).data,
+          pid, request.auth.uid, true, roles
+        );
+    }
+
+    // Strict anti-escalation check for non-owner accepting their own pending slot
+    function mAcceptSlot(oldE, newE, u) {
+      return newE == oldE || (
+        oldE is map && newE is map &&
+        oldE.get('uid', '') == u && oldE.get('inviteStatus', '') == 'pending' &&
+        newE.get('uid', '') == u && newE.get('id', '') == oldE.get('id', '') &&
+        newE.get('email', '') == oldE.get('email', '') &&
+        newE.get('role', '') == oldE.get('role', '') &&
+        newE.get('avatarColor', '') == oldE.get('avatarColor', '') &&
+        newE.get('inviteStatus', '') == 'accepted' &&
+        newE.keys().hasOnly(['id', 'uid', 'name', 'email', 'role', 'avatarColor', 'inviteStatus']) &&
+        isStr(newE.get('name', ''), 1, 120)
+      );
+    }
+
+    function isValidMemberListSelfAccept(oldL, newL, u) {
+      return oldL is list && newL is list &&
+        oldL.size() <= 12 && newL.size() == oldL.size() &&
+        mListHas(oldL, u, false, []) &&
+        (oldL.size() <= 0 || mAcceptSlot(oldL[0], newL[0], u)) &&
+        (oldL.size() <= 1 || mAcceptSlot(oldL[1], newL[1], u)) &&
+        (oldL.size() <= 2 || mAcceptSlot(oldL[2], newL[2], u)) &&
+        (oldL.size() <= 3 || mAcceptSlot(oldL[3], newL[3], u)) &&
+        (oldL.size() <= 4 || mAcceptSlot(oldL[4], newL[4], u)) &&
+        (oldL.size() <= 5 || mAcceptSlot(oldL[5], newL[5], u)) &&
+        (oldL.size() <= 6 || mAcceptSlot(oldL[6], newL[6], u)) &&
+        (oldL.size() <= 7 || mAcceptSlot(oldL[7], newL[7], u)) &&
+        (oldL.size() <= 8 || mAcceptSlot(oldL[8], newL[8], u)) &&
+        (oldL.size() <= 9 || mAcceptSlot(oldL[9], newL[9], u)) &&
+        (oldL.size() <= 10 || mAcceptSlot(oldL[10], newL[10], u)) &&
+        (oldL.size() <= 11 || mAcceptSlot(oldL[11], newL[11], u));
+    }
+
+    // Strict check for non-owner declining (removes ONLY their own slot, order preserved; avoids Map in Set)
+    function mDeclineSlot(oldL, newL, i) {
+      return newL.size() <= i || (
+        (newL[i] == oldL[i] || newL[i] == oldL[i + 1]) &&
+        (i == 0 || newL[i] != newL[i - 1])
+      );
+    }
+
+    function isValidMemberListSelfDecline(oldL, newL, u) {
+      return oldL is list && newL is list &&
+        oldL.size() >= 1 && oldL.size() <= 12 &&
+        newL.size() == oldL.size() - 1 &&
+        mListHas(oldL, u, false, []) && !mListHas(newL, u, false, []) &&
+        mDeclineSlot(oldL, newL, 0) && mDeclineSlot(oldL, newL, 1) &&
+        mDeclineSlot(oldL, newL, 2) && mDeclineSlot(oldL, newL, 3) &&
+        mDeclineSlot(oldL, newL, 4) && mDeclineSlot(oldL, newL, 5) &&
+        mDeclineSlot(oldL, newL, 6) && mDeclineSlot(oldL, newL, 7) &&
+        mDeclineSlot(oldL, newL, 8) && mDeclineSlot(oldL, newL, 9) &&
+        mDeclineSlot(oldL, newL, 10);
+    }
+
+    function isValidMemberListSelfRespond(oldL, newL, u) {
+      return isValidMemberListSelfAccept(oldL, newL, u) || isValidMemberListSelfDecline(oldL, newL, u);
+    }
+
+    function epRespondSlot(oldEp, newEp, u) {
+      return newEp == oldEp || (
+        oldEp is map && newEp is map &&
+        newEp.diff(oldEp).affectedKeys().hasOnly(['members', 'updatedDate']) &&
+        isMs(newEp.get('updatedDate', -1)) &&
+        isValidMemberListSelfRespond(oldEp.get('members', []), newEp.get('members', []), u)
+      );
+    }
+
+    function isValidExtraProjectsSelfRespond(oldEx, newEx, u) {
+      return oldEx is list && newEx is list &&
+        oldEx.size() <= 8 && newEx.size() == oldEx.size() &&
+        (oldEx.size() <= 0 || epRespondSlot(oldEx[0], newEx[0], u)) &&
+        (oldEx.size() <= 1 || epRespondSlot(oldEx[1], newEx[1], u)) &&
+        (oldEx.size() <= 2 || epRespondSlot(oldEx[2], newEx[2], u)) &&
+        (oldEx.size() <= 3 || epRespondSlot(oldEx[3], newEx[3], u)) &&
+        (oldEx.size() <= 4 || epRespondSlot(oldEx[4], newEx[4], u)) &&
+        (oldEx.size() <= 5 || epRespondSlot(oldEx[5], newEx[5], u)) &&
+        (oldEx.size() <= 6 || epRespondSlot(oldEx[6], newEx[6], u)) &&
+        (oldEx.size() <= 7 || epRespondSlot(oldEx[7], newEx[7], u));
+    }
+
+    function isValidProjectInvitation(data) {
+      return data.keys().hasAll([
+          'projectId', 'projectName', 'ownerUid', 'ownerName', 'ownerEmail',
+          'receiverUid', 'receiverEmail', 'receiverName', 'role', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'projectId', 'projectName', 'projectDescription', 'projectIconColor',
+          'ownerUid', 'ownerName', 'ownerEmail', 'receiverUid', 'receiverEmail',
+          'receiverName', 'role', 'status', 'createdAt', 'respondedAt'
+        ]) &&
+        isStr(data.projectId, 1, 128) && isStr(data.projectName, 1, 120) &&
+        optStr(data, 'projectDescription', 0, 1000) && optStr(data, 'projectIconColor', 0, 32) &&
+        isStr(data.ownerUid, 1, 128) && isStr(data.ownerName, 1, 120) && isValidEmail(data.ownerEmail) &&
+        isStr(data.receiverUid, 1, 128) && isValidEmail(data.receiverEmail) && isStr(data.receiverName, 1, 120) &&
+        isValidProjectRole(data.role) &&
+        data.status in ['pending', 'accepted', 'declined'] &&
+        isMs(data.createdAt) &&
+        (!('respondedAt' in data) || isMs(data.respondedAt));
+    }
+
+    function isValidTaskMention(data) {
+      return hasExactFields(data, [
+          'taskKey', 'taskTitle', 'projectId', 'commentId', 'commentText',
+          'senderUid', 'senderName', 'senderEmail',
+          'receiverUid', 'receiverEmail', 'receiverName', 'read', 'createdAt'
+        ]) &&
+        isStr(data.taskKey, 1, 128) && isStr(data.taskTitle, 1, 300) &&
+        isStr(data.projectId, 1, 128) && isStr(data.commentId, 1, 128) &&
+        isStr(data.commentText, 1, 2000) &&
+        isStr(data.senderUid, 1, 128) && isStr(data.senderName, 1, 120) && isStr(data.senderEmail, 0, 320) &&
+        isStr(data.receiverUid, 1, 128) && isStr(data.receiverEmail, 0, 320) && isStr(data.receiverName, 1, 120) &&
+        data.read is bool && isMs(data.createdAt);
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll(['taskTitle', 'status', 'CreatedUser']) &&
+        data.keys().hasOnly([
+          'taskTitle', 'taskDescription', 'steps', 'category', 'priority',
+          'effort', 'status', 'recurrence', 'recurrenceDays', 'taskStartDate',
+          'startTime', 'dueDate', 'dueTime', 'reminderTime', 'estimatedMinutes',
+          'progressPercent', 'attachmentURL', 'attachmentName', 'attachmentType',
+          'attachments', 'startDate', 'updatedDate', 'calendarOrder', 'comments',
+          'projectId', 'projectOwnerId', 'memberEmails', 'CreatedUser'
+        ]) &&
+        isStr(data.taskTitle, 1, 300) &&
+        optStr(data, 'taskDescription', 0, 10000) &&
+        optList(data, 'steps', 100) &&
+        optStr(data, 'category', 0, 100) && optStr(data, 'priority', 0, 50) && optStr(data, 'effort', 0, 50) &&
+        data.status in ['To Do', 'In Progress', 'Completed'] &&
+        (!('recurrence' in data) || data.recurrence in ['None', 'Daily', 'Weekdays', 'Weekly', 'Monthly', 'Yearly', '']) &&
+        optList(data, 'recurrenceDays', 7) &&
+        optStr(data, 'taskStartDate', 0, 32) && optStr(data, 'startTime', 0, 16) &&
+        optStr(data, 'dueDate', 0, 32) && optStr(data, 'dueTime', 0, 16) && optStr(data, 'reminderTime', 0, 16) &&
+        (!('estimatedMinutes' in data) || isNum(data.estimatedMinutes, 0, 100000)) &&
+        (!('progressPercent' in data) || isNum(data.progressPercent, 0, 100)) &&
+        (!('attachmentURL' in data) || (
+          data.attachmentURL is string && data.attachmentURL.size() <= 2048 &&
+          (data.attachmentURL == '' || isValidUrl(data.attachmentURL))
+        )) &&
+        optStr(data, 'attachmentName', 0, 300) && optStr(data, 'attachmentType', 0, 50) &&
+        optList(data, 'attachments', 30) &&
+        (!('startDate' in data) || isMs(data.startDate)) &&
+        (!('updatedDate' in data) || isMs(data.updatedDate)) &&
+        (!('calendarOrder' in data) || isNum(data.calendarOrder, 0, 100000)) &&
+        optList(data, 'comments', 500) &&
+        optStr(data, 'projectId', 0, 128) && optStr(data, 'projectOwnerId', 0, 128) &&
+        optList(data, 'memberEmails', 100) &&
+        isValidCreatedUserShape(data.CreatedUser);
+    }
+
+    function taskOwnerUid(data) {
+      return ('projectOwnerId' in data && data.projectOwnerId is string && data.projectOwnerId.size() > 0)
+        ? data.projectOwnerId : data.CreatedUser.CreatedUserId;
+    }
+
+    function taskProjectId(data) {
+      return ('projectId' in data && data.projectId is string && data.projectId.size() > 0)
+        ? data.projectId : 'personal_todos';
+    }
+
+    function isValidSelfMemberEmailBackfill(oldData, newData) {
+      let email = ('email' in request.auth.token && request.auth.token.email is string)
+        ? request.auth.token.email.lower() : '';
+      let oldEmails = oldData.get('memberEmails', []);
+      return email != '' &&
+        newData.diff(oldData).affectedKeys().hasOnly(['projectId', 'projectOwnerId', 'memberEmails']) &&
+        taskProjectId(newData) == taskProjectId(oldData) &&
+        taskOwnerUid(newData) == taskOwnerUid(oldData) &&
+        newData.memberEmails is list && oldEmails is list &&
+        oldEmails.toSet().difference(newData.memberEmails.toSet()).size() == 0 &&
+        newData.memberEmails.toSet().difference(oldEmails.toSet()).hasOnly([email]);
+    }
+
+    // ===============================================================
+    // 1. Users & Auth Profile + 2. MoneyManagement Subcollections
+    // ===============================================================
+
+    match /users/{uid} {
+      // Signed-in read needed for TaskManagement email/displayName lookups.
+      allow read: if isAuthenticated();
+
+      allow create: if isOwner(uid) &&
+        isValidUserDoc(request.resource.data) &&
+        (!('createdAt' in request.resource.data) || request.resource.data.createdAt == request.time);
+
+      allow update: if isOwner(uid) &&
+        isValidUserDoc(request.resource.data) &&
+        (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+
+      allow delete: if false;
+
+      match /accounts/{accountId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidMoneyAccount(request.resource.data);
+        allow update: if isOwner(uid) && isValidMoneyAccount(request.resource.data) &&
+          areImmutableFieldsUnchanged(['createdAt']);
+        allow delete: if isOwner(uid);
+      }
+
+      match /transactions/{txId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidMoneyTransaction(request.resource.data, uid);
+        allow update: if isOwner(uid) && isValidMoneyTransaction(request.resource.data, uid) &&
+          areImmutableFieldsUnchanged(['startDate']) &&
+          request.resource.data.CreatedUser.CreatedUserId == resource.data.CreatedUser.CreatedUserId;
+        allow delete: if isOwner(uid);
+      }
+
+      match /recurringItems/{itemId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidMoneyRecurringItem(request.resource.data, itemId);
+        allow update: if isOwner(uid) && isValidMoneyRecurringItem(request.resource.data, itemId) &&
+          (itemId == 'debtPlan' || !('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
+        allow delete: if isOwner(uid);
+      }
+
+      match /holdings/{holdingId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidMoneyHolding(request.resource.data);
+        allow update: if isOwner(uid) && isValidMoneyHolding(request.resource.data) &&
+          areImmutableFieldsUnchanged(['createdAt']);
+        allow delete: if isOwner(uid);
+      }
+
+      match /debts/{debtId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidMoneyDebt(request.resource.data);
+        allow update: if isOwner(uid) && isValidMoneyDebt(request.resource.data) &&
+          areImmutableFieldsUnchanged(['createdAt']);
+        allow delete: if isOwner(uid);
+      }
+
+      match /repaymentPlans/{planId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidRepaymentPlan(request.resource.data);
+        allow update: if isOwner(uid) && isValidRepaymentPlan(request.resource.data);
+        allow delete: if isOwner(uid);
+      }
+
+      match /netWorthSnapshots/{monthId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidNetWorthSnapshot(request.resource.data, monthId);
+        allow update: if isOwner(uid) && isValidNetWorthSnapshot(request.resource.data, monthId);
+        allow delete: if isOwner(uid);
+      }
+
+      match /dashboardRecords/{monthId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidDashboardRecord(request.resource.data, monthId);
+        allow update: if isOwner(uid) && isValidDashboardRecord(request.resource.data, monthId);
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // ===============================================================
+    // 3. HealthFitness Top-Level Collections (strictly owner-only)
+    // ===============================================================
+
+    match /HealthExercise/{docId} {
+      allow read: if isAuthenticated() && resource.data.CreatedUser.CreatedUserId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidHealthExercise(request.resource.data);
+      allow update: if isAuthenticated() &&
+        resource.data.CreatedUser.CreatedUserId == request.auth.uid &&
+        isValidHealthExercise(request.resource.data) &&
+        request.resource.data.CreatedUser.CreatedUserId == resource.data.CreatedUser.CreatedUserId &&
+        areImmutableFieldsUnchanged(['createdDate']);
+      allow delete: if isAuthenticated() && resource.data.CreatedUser.CreatedUserId == request.auth.uid;
+    }
+
+    match /HealthMeal/{docId} {
+      allow read: if isAuthenticated() && resource.data.CreatedUser.CreatedUserId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidHealthMeal(request.resource.data);
+      allow update: if isAuthenticated() &&
+        resource.data.CreatedUser.CreatedUserId == request.auth.uid &&
+        isValidHealthMeal(request.resource.data) &&
+        request.resource.data.CreatedUser.CreatedUserId == resource.data.CreatedUser.CreatedUserId &&
+        areImmutableFieldsUnchanged(['createdDate']);
+      allow delete: if isAuthenticated() && resource.data.CreatedUser.CreatedUserId == request.auth.uid;
+    }
+
+    match /HealthSleep/{docId} {
+      allow read: if isAuthenticated() && resource.data.CreatedUser.CreatedUserId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidHealthSleep(request.resource.data, docId);
+      allow update: if isAuthenticated() &&
+        resource.data.CreatedUser.CreatedUserId == request.auth.uid &&
+        isValidHealthSleep(request.resource.data, docId) &&
+        request.resource.data.CreatedUser.CreatedUserId == resource.data.CreatedUser.CreatedUserId;
+      allow delete: if isAuthenticated() && resource.data.CreatedUser.CreatedUserId == request.auth.uid;
+    }
+
+    match /HealthWeight/{docId} {
+      allow read: if isAuthenticated() && resource.data.CreatedUser.CreatedUserId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidHealthWeight(request.resource.data, docId);
+      allow update: if isAuthenticated() &&
+        resource.data.CreatedUser.CreatedUserId == request.auth.uid &&
+        isValidHealthWeight(request.resource.data, docId) &&
+        request.resource.data.CreatedUser.CreatedUserId == resource.data.CreatedUser.CreatedUserId;
+      allow delete: if isAuthenticated() && resource.data.CreatedUser.CreatedUserId == request.auth.uid;
+    }
+
+    match /HealthFeedback/{docId} {
+      allow read: if isAuthenticated() && resource.data.CreatedUser.CreatedUserId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidHealthFeedback(request.resource.data, docId);
+      allow update: if isAuthenticated() &&
+        resource.data.CreatedUser.CreatedUserId == request.auth.uid &&
+        isValidHealthFeedback(request.resource.data, docId) &&
+        request.resource.data.CreatedUser.CreatedUserId == resource.data.CreatedUser.CreatedUserId;
+      allow delete: if isAuthenticated() && resource.data.CreatedUser.CreatedUserId == request.auth.uid;
+    }
+
+    match /HealthGoal/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidHealthGoal(request.resource.data, uid);
+      allow update: if isOwner(uid) && isValidHealthGoal(request.resource.data, uid) &&
+        request.resource.data.CreatedUser.CreatedUserId == resource.data.CreatedUser.CreatedUserId;
+      allow delete: if isOwner(uid);
+    }
+
+    // ===============================================================
+    // 4. TaskManagement Top-Level Collections
+    // ===============================================================
+
+    match /TaskCategory/{categoryId} {
+      allow read: if isAuthenticated() && resource.data.CreatedUser.CreatedUserId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidTaskCategory(request.resource.data);
+      allow update: if isAuthenticated() &&
+        resource.data.CreatedUser.CreatedUserId == request.auth.uid &&
+        isValidTaskCategory(request.resource.data) &&
+        request.resource.data.CreatedUser.CreatedUserId == resource.data.CreatedUser.CreatedUserId &&
+        areImmutableFieldsUnchanged(['startDate']);
+      allow delete: if isAuthenticated() && resource.data.CreatedUser.CreatedUserId == request.auth.uid;
+    }
+
+    match /TaskProject/{ownerUid} {
+      allow get: if isOwner(ownerUid) || (
+        isAuthenticated() && resource != null &&
+        isUserInTaskProjectData(resource.data, '', request.auth.uid, false, [])
+      );
+      allow list: if false;
+
+      allow create: if isOwner(ownerUid) && isValidTaskProject(request.resource.data);
+
+      allow update: if isAuthenticated() &&
+        isValidTaskProject(request.resource.data) &&
+        (
+          isOwner(ownerUid) ||
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'updatedDate']) &&
+            isValidMemberListSelfRespond(resource.data.get('members', []), request.resource.data.get('members', []), request.auth.uid)
+          ) ||
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['extraProjects', 'updatedDate']) &&
+            isValidExtraProjectsSelfRespond(resource.data.get('extraProjects', []), request.resource.data.get('extraProjects', []), request.auth.uid)
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    match /ProjectInvitation/{inviteId} {
+      // Signed-in read needed for `sendProjectInvitation` duplicate query by receiverUid.
+      allow read: if isAuthenticated();
+
+      allow create: if isAuthenticated() &&
+        isValidProjectInvitation(request.resource.data) &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.receiverUid != request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        !('respondedAt' in request.resource.data) &&
+        (!('email' in request.auth.token) || !(request.auth.token.email is string) ||
+         request.resource.data.ownerEmail.lower() == request.auth.token.email.lower());
+
+      allow update: if isAuthenticated() &&
+        isValidProjectInvitation(request.resource.data) &&
+        areImmutableFieldsUnchanged([
+          'projectId', 'projectName', 'projectDescription', 'projectIconColor',
+          'ownerUid', 'ownerName', 'ownerEmail',
+          'receiverUid', 'receiverEmail', 'receiverName', 'createdAt'
+        ]) &&
+        (
+          // Receiver accepts or declines a pending invite (cannot change role)
+          (
+            resource.data.receiverUid == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedAt']) &&
+            resource.data.status == 'pending' &&
+            request.resource.data.status in ['accepted', 'declined'] &&
+            'respondedAt' in request.resource.data
+          ) ||
+          // Owner revokes invite (-> declined only; cannot forge acceptance)
+          (
+            resource.data.ownerUid == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedAt']) &&
+            resource.data.status in ['pending', 'accepted'] &&
+            request.resource.data.status == 'declined' &&
+            'respondedAt' in request.resource.data
+          ) ||
+          // Owner updates collaborator role
+          (
+            resource.data.ownerUid == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    match /TaskMention/{mentionId} {
+      allow read: if isAuthenticated() && resource.data.receiverUid == request.auth.uid;
+
+      allow create: if isAuthenticated() &&
+        isValidTaskMention(request.resource.data) &&
+        request.resource.data.senderUid == request.auth.uid &&
+        request.resource.data.receiverUid != request.auth.uid &&
+        request.resource.data.read == false;
+
+      allow update: if isAuthenticated() &&
+        resource.data.receiverUid == request.auth.uid &&
+        isValidTaskMention(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) &&
+        request.resource.data.read == true;
+
+      allow delete: if isAuthenticated() && resource.data.receiverUid == request.auth.uid;
+    }
+
+    match /Task/{taskId} {
+      // Normal queries satisfy branches 1-3 with 0 extra reads.
+      // Branches 4-5 allow accepted collaborators to run `respondToProjectInvitation` backfill queries.
+      allow read: if isAuthenticated() && (
+        resource.data.CreatedUser.CreatedUserId == request.auth.uid ||
+        resource.data.projectOwnerId == request.auth.uid ||
+        ('email' in request.auth.token &&
+         request.auth.token.email is string &&
+         request.auth.token.email.lower() in resource.data.memberEmails) ||
+        isAcceptedCollaboratorInProject(resource.data.projectOwnerId, '', []) ||
+        isAcceptedCollaboratorInProject(resource.data.CreatedUser.CreatedUserId, '', [])
+      );
+
+      allow create: if isAuthenticated() &&
+        isValidTask(request.resource.data) &&
+        hasRequiredFields(['updatedDate', 'projectOwnerId']) &&
+        request.resource.data.CreatedUser.CreatedUserId == request.auth.uid &&
+        (
+          request.resource.data.projectOwnerId == request.auth.uid ||
+          isAcceptedCollaboratorInProject(
+            request.resource.data.projectOwnerId,
+            taskProjectId(request.resource.data),
+            ['Editor', 'Project admin']
+          )
+        );
+
+      allow update: if isAuthenticated() &&
+        isValidTask(request.resource.data) &&
+        request.resource.data.CreatedUser.CreatedUserId == resource.data.CreatedUser.CreatedUserId &&
+        (
+          // 1. Project owner: full edit + memberEmails sync
+          (
+            taskOwnerUid(resource.data) == request.auth.uid &&
+            taskOwnerUid(request.resource.data) == request.auth.uid
+          ) ||
+          // 2. Accepted Editor: task edits only (permission fields locked)
+          (
+            isAcceptedCollaboratorInProject(
+              taskOwnerUid(resource.data), taskProjectId(resource.data), ['Editor', 'Project admin']
+            ) &&
+            areImmutableFieldsUnchanged(['projectId', 'projectOwnerId', 'memberEmails'])
+          ) ||
+          // 3. Accepted Commenter: comments + updatedDate only
+          (
+            isAcceptedCollaboratorInProject(
+              taskOwnerUid(resource.data), taskProjectId(resource.data), ['Commenter']
+            ) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comments', 'updatedDate'])
+          ) ||
+          // 4. Accepted member (any role): self-email backfill on invite acceptance
+          (
+            isAcceptedCollaboratorInProject(
+              taskOwnerUid(resource.data), taskProjectId(resource.data), []
+            ) &&
+            isValidSelfMemberEmailBackfill(resource.data, request.resource.data)
+          )
+        );
+
+      allow delete: if isAuthenticated() && (
+        taskOwnerUid(resource.data) == request.auth.uid ||
+        isAcceptedCollaboratorInProject(
+          taskOwnerUid(resource.data), taskProjectId(resource.data), ['Editor', 'Project admin']
+        )
+      );
+    }
+
+    // ===============================================================
+    // Default Deny — block all undeclared paths
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,43 @@
+export type TaskParamList = {
+  TaskAdd: { selectedCategory?: string; prefillDueDate?: string } | undefined;
+  TaskList: undefined;
+  TaskCategoryList: undefined;
+  TaskCategoryAdd: undefined;
+  TaskDetail: {
+    key: string;
+    taskTitle: string;
+    taskDescription: string;
+    steps: any[];
+    category: string;
+    priority: string;
+    status: string;
+    recurrence: string;
+    dueDate: string;
+    reminderTime: string;
+    estimatedMinutes: number;
+    progressPercent: number;
+    attachmentURL: string;
+    startDate: number;
+    updatedDate: number;
+    comments?: any[];
+    CreatedUser: any;
+  };
+  TaskEdit: {
+    key: string;
+    taskTitle: string;
+    taskDescription: string;
+    steps: any[];
+    category: string;
+    priority: string;
+    status: string;
+    recurrence: string;
+    dueDate: string;
+    reminderTime: string;
+    estimatedMinutes: number;
+    progressPercent: number;
+    attachmentURL: string;
+    startDate: number;
+    updatedDate: number;
+    CreatedUser: any;
+  };
+};
