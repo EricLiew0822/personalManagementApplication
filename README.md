@@ -22,6 +22,43 @@ npx expo start
 
 Press `w` for web, or scan the QR code with Expo Go.
 
+## Architecture
+
+```mermaid
+flowchart TD
+    App["App.tsx<br/>Theme, prefs, auth providers"]
+    Nav["src/navigation<br/>index · AuthStack · MainStack · MainTabs · tabTransitions"]
+
+    subgraph Screens["src/screens"]
+        direction TB
+        subgraph Core[" "]
+            direction LR
+            Auth["auth/<br/>Sign-in screens"]
+            Top["Top-level<br/>Home, Account, Settings"]
+            Utils["utils/<br/>Loading, showMessage"]
+        end
+        subgraph Modules[" "]
+            direction LR
+            Task["TaskManagement<br/>screens · views<br/>components · hooks<br/>types · index.ts"]
+            Money["MoneyManagement<br/>screens · engines<br/>components · hooks<br/>types · index.ts"]
+            Health["HealthFitness<br/>screens · engines<br/>components · hooks<br/>types · index.ts"]
+        end
+    end
+
+    subgraph Shared["Shared (src/)"]
+        direction LR
+        Components[components]
+        Provider[provider]
+        Theme[theme]
+        I18n[i18n]
+        Notifications[notifications]
+        Config[config]
+        Types[types]
+    end
+
+    App --> Nav --> Screens --> Shared
+```
+
 ## Project structure
 
 ```
