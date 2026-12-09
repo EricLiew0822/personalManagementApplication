@@ -19,13 +19,11 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@expo/ui/community/datetime-picker";
 import {
-  getFirestore,
   collection,
   addDoc,
   updateDoc,
   doc,
 } from "firebase/firestore";
-import { getAuth } from "firebase/auth";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import * as DocumentPicker from "expo-document-picker";
 import type {
@@ -40,7 +38,8 @@ import {
   compareTasksByPriorityScore,
   getEffectivePriorityScore,
   getPriorityScoreMeta,
-} from "../hooks/taskIntelligence";
+} from "../engines/taskIntelligence";
+import { auth, db } from "../../../config/firebase";
 
 export type { TaskItem, TaskThemeColors };
 
@@ -1984,7 +1983,6 @@ export default function TaskListView({
   onSyncCalendar,
   onRefreshTasks,
 }: TaskListViewProps) {
-  const db = getFirestore();
   const { isMobile, isTouchDevice, mobileWithControlsClearance } =
     useResponsiveLayout();
   const {
@@ -2658,7 +2656,7 @@ export default function TaskListView({
         void onRefreshTasks();
       }
     },
-    [canEditTasks, closeReschedulePopover, setTaskArray, db, onRefreshTasks]
+    [canEditTasks, closeReschedulePopover, setTaskArray, onRefreshTasks]
   );
 
   const handleInlineQuickAddTask = async () => {
@@ -2675,7 +2673,6 @@ export default function TaskListView({
       return;
     }
 
-    const auth = getAuth();
     const currentUser = auth.currentUser;
     if (!currentUser) {
       showTaskMessage("Authentication", "Please log in to add a task.");
@@ -2755,7 +2752,10 @@ export default function TaskListView({
       };
 
       const docRef = await addDoc(collection(db, "Task"), newTaskPayload);
-      setTaskArray((prev) => [{ key: docRef.id, ...newTaskPayload }, ...prev]);
+      setTaskArray((prev) => [
+        { key: docRef.id, ...newTaskPayload },
+        ...prev.filter((t) => t.key !== docRef.id),
+      ]);
       setQuickAddTitle("");
       setQuickAddCategory("");
       setQuickAddReminderTime("");

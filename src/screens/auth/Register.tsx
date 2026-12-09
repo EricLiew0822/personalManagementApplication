@@ -10,11 +10,10 @@ import {
 } from "react-native";
 import { AuthStackParamList } from "../../types/navigation";
 import {
-  getAuth,
   createUserWithEmailAndPassword,
   updateProfile,
 } from "firebase/auth";
-import { getFirestore, doc, setDoc, serverTimestamp } from "firebase/firestore";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import {
   Layout,
@@ -33,6 +32,7 @@ import {
   buildFirestoreBiometricsPayload,
 } from "./biometricAuth";
 import { useAppTheme } from "../../theme/appTheme";
+import { auth, db } from "../../config/firebase";
 
 export default function Register({
   navigation,
@@ -46,8 +46,6 @@ export default function Register({
     backgroundColor: isDarkmode ? colors.surfaceSubtle : "#FFFFFF",
     borderColor: colors.borderStrong,
   };
-  const auth = getAuth();
-  const db = getFirestore();
   const { refreshDisplayName } = useContext(AuthContext);
   const [display_name, setDisplayName] = useState<string>("");
   const [email, setEmail] = useState<string>("");

@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { AuthStackParamList } from "../../types/navigation";
-import { getAuth, sendPasswordResetEmail } from "firebase/auth";
+import { sendPasswordResetEmail } from "firebase/auth";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import {
   Layout,
@@ -18,6 +18,7 @@ import {
   useTheme,
 } from "react-native-rapi-ui";
 import { useAppTheme } from "../../theme/appTheme";
+import { auth } from "../../config/firebase";
 
 export default function ForgetPassword({
   navigation,
@@ -31,7 +32,6 @@ export default function ForgetPassword({
     backgroundColor: isDarkmode ? colors.surfaceSubtle : "#FFFFFF",
     borderColor: colors.borderStrong,
   };
-  const auth = getAuth();
   const [email, setEmail] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
 

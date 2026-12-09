@@ -5,7 +5,7 @@ import { FadeIn, PressableScale } from '../components/HealthMotion';
 import { PhotoCard } from '../components/HealthPhotoCard';
 import { useHealthNavigation } from '../hooks/healthNavigation';
 import { font, radius, space, useStyles, useTheme, type Theme } from '../hooks/healthTheme';
-import { useHealth } from '../hooks/HealthProvider';
+import { useHealth } from '../data/HealthProvider';
 import { CATEGORIES, thumbnailUrl, videoForPlan, videosForGoal, type VideoCategory, type WorkoutVideo } from '../engines/videos';
 
 const INTENSITY_LABEL = { easy: 'EASY', moderate: 'MODERATE', hard: 'HARD' } as const;

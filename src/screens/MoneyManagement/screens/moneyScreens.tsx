@@ -1,6 +1,6 @@
 // Adds all Money screens to the host native stack:
 //
-//   import { MoneyProvider, moneyScreens } from "../../screens/MoneyManagement/moneyScreens";
+//   import { MoneyProvider, moneyScreens } from "../screens/MoneyManagement";
 //
 //   <MoneyProvider>
 //     <MainStack.Navigator screenOptions={{ headerShown: false }}>
@@ -33,7 +33,7 @@ import MoneyDebtForm from "./MoneyDebtForm";
 import MoneyDebtPlanner from "./MoneyDebtPlanner";
 
 // The Provider wraps the whole navigator: warnings, due reminders, price updates and monthly records run in the background
-export { MoneyProvider, useMoney } from "../hooks/MoneyProvider";
+export { MoneyProvider, useMoney } from "../data/MoneyProvider";
 export type { MoneyParamList } from "../types/moneyNavigation";
 
 // Record ensures every MoneyParamList screen has a component; a missing one fails to compile

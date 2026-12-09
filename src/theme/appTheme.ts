@@ -82,6 +82,9 @@ export type AppColors = {
   [K in keyof typeof light]: string;
 };
 
+// Light and dark palettes, for module themes that build on the shared colours.
+export const palettes: { light: AppColors; dark: AppColors } = { light, dark };
+
 export function useAppTheme() {
   const { isDarkmode, setTheme } = useRapiTheme();
   const darkMode = Boolean(isDarkmode);

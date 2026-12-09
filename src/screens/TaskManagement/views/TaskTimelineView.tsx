@@ -29,7 +29,7 @@ import { useResponsiveLayout } from "../hooks/responsiveLayout";
 import {
   PriorityInsight,
   compareTasksByPriorityScore,
-} from "../hooks/taskIntelligence";
+} from "../engines/taskIntelligence";
 
 type TimelineDayCol = {
   dateObj: Date;

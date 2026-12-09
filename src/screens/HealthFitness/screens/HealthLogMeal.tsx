@@ -9,13 +9,13 @@ import { useCloseScreen } from '../hooks/healthNavigation';
 import type { HealthParamList } from '../types/healthNavigation';
 import { Button, Card, CountUp, Field, Icon, Notice, Row, Screen, SearchField, Segmented, Stepper, num } from '../components/HealthUI';
 import { font, radius, space, useStyles, useTheme, type Theme } from '../hooks/healthTheme';
-import { useHealth } from '../hooks/HealthProvider';
+import { useHealth } from '../data/HealthProvider';
 import { useToast } from '../components/HealthToast';
 import { FadeIn, PressableScale } from '../components/HealthMotion';
 import { newId } from '../engines/dates';
 import { photoForFood, searchFoods, type FoodItem } from '../engines/foods';
-import { foodPhotos } from '../hooks/healthPhotos';
-import { cameraAvailable, pickFoodPhoto, type PhotoSource } from '../hooks/healthFoodPhoto';
+import { foodPhotos } from '../data/healthPhotos';
+import { cameraAvailable, pickFoodPhoto, type PhotoSource } from '../data/healthFoodPhoto';
 import type { MealLog, MealSlot } from '../types/healthTypes';
 
 const SLOTS: MealSlot[] = ['breakfast', 'lunch', 'dinner', 'snack'];

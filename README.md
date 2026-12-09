@@ -35,13 +35,13 @@ flowchart TD
             direction LR
             Auth["auth/<br/>Sign-in screens"]
             Top["Top-level<br/>Home, Account, Settings"]
-            Utils["utils/<br/>Loading, showMessage"]
+            Utils["utils/<br/>Loading"]
         end
         subgraph Modules[" "]
             direction LR
-            Task["TaskManagement<br/>screens · views<br/>components · hooks<br/>types · index.ts"]
-            Money["MoneyManagement<br/>screens · engines<br/>components · hooks<br/>types · index.ts"]
-            Health["HealthFitness<br/>screens · engines<br/>components · hooks<br/>types · index.ts"]
+            Task["TaskManagement<br/>screens · views · components<br/>data · engines · hooks<br/>types · index.ts"]
+            Money["MoneyManagement<br/>screens · components<br/>data · engines<br/>types · index.ts"]
+            Health["HealthFitness<br/>screens · components<br/>data · engines · hooks<br/>types · index.ts"]
         end
     end
 
@@ -65,12 +65,14 @@ flowchart TD
 App.tsx              Providers and navigation entry
 src/navigation       Auth stack, main stack and bottom tabs
 src/screens          Auth, top-level screens and the three modules
-  TaskManagement     screens, views, components, hooks, types
-  MoneyManagement    screens, engines, components, hooks, types
-  HealthFitness      screens, engines, components, hooks, types
+  TaskManagement     screens, views, components, data, engines, hooks, types
+  MoneyManagement    screens, components, data, engines, types
+  HealthFitness      screens, components, data, engines, hooks, types
 src/components       Shared UI (tab bar, module switcher, desktop shell)
 src/provider         Auth and app preferences
 src/theme, src/i18n  Colours and translations
 src/notifications    Shared notification helper
 src/config           Firebase and Gemini setup
 ```
+
+In each module, `data/` holds Firestore and storage access, `engines/` holds pure logic, and `hooks/` holds React hooks only. Money and Health load data through a provider in `data/`; Tasks screens call the `data/` helpers directly.

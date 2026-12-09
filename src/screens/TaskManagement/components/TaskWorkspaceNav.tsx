@@ -15,7 +15,6 @@ import {
 } from "react-native";
 import ModuleSwitcher from "../../../components/ModuleSwitcher";
 import { Ionicons } from "@expo/vector-icons";
-import { getAuth } from "firebase/auth";
 import {
   TaskItem,
   TaskThemeColors,
@@ -56,7 +55,8 @@ import {
   scoreInboxAlertsOnDevice,
   rankInboxUrgencyWithAI,
   getInboxTierStyle,
-} from "../hooks/taskIntelligence";
+} from "../engines/taskIntelligence";
+import { auth } from "../../../config/firebase";
 
 export type WorkspaceNavSection =
   | "home"
@@ -108,7 +108,7 @@ type AnchorRect = {
 
 function getSignedInIdentity() {
   try {
-    const user = getAuth().currentUser;
+    const user = auth.currentUser;
     const email = user?.email ?? "user@workspace.local";
     const name =
       user?.displayName?.trim() ||

@@ -10,7 +10,7 @@ import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { callGeminiContent } from "../../../config/gemini";
-import { GEMINI_MODELS, getMoneyGeminiApiKey } from "../hooks/moneyApiKeys";
+import { GEMINI_MODELS, getMoneyGeminiApiKey } from "../data/moneyApiKeys";
 import {
   MoneySettings,
   expenseCategoryNames,
@@ -20,8 +20,8 @@ import {
   longDate,
   todayStr,
   MONTH_NAMES,
-} from "../hooks/moneyShared";
-import { saveSettings } from "../hooks/moneyData";
+} from "../data/moneyShared";
+import { saveSettings } from "../data/moneyData";
 
 export const AI_DAILY_LIMIT = 20;
 export const MAX_RECEIPT_RM = 10000;

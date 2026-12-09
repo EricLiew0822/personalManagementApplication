@@ -11,7 +11,7 @@ import {
   addMonthsToKey,
   monthKey,
   monthlyDate,
-} from "../hooks/moneyShared";
+} from "../data/moneyShared";
 import { firstDueOnOrAfter } from "./recurring";
 
 export type SampleTransaction = {

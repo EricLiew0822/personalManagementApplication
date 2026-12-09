@@ -26,13 +26,13 @@ import {
   showTaskMessage,
 } from "./TaskListView";
 import { useResponsiveLayout } from "../hooks/responsiveLayout";
-import { shareDashboardPdf } from "../hooks/dashboardPrint";
+import { shareDashboardPdf } from "../engines/dashboardPrint";
 import {
   DashboardForecastResult,
   buildTaskFingerprint,
   analyzeDashboardBottlenecksOnDevice,
   forecastDashboardBottlenecksWithAI,
-} from "../hooks/taskIntelligence";
+} from "../engines/taskIntelligence";
 
 export type TaskDashboardViewProps = {
   taskArray: TaskItem[];

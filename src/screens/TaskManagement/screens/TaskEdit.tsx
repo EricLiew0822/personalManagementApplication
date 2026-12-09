@@ -12,6 +12,7 @@ import {
   Image,
   ScrollView,
   StyleSheet,
+  Alert,
   Pressable,
   Linking,
   useWindowDimensions,
@@ -22,8 +23,7 @@ import { MainStackParamList } from "../../../types/navigation";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Layout, TopNav, useTheme, themeColor } from "react-native-rapi-ui";
 import { Ionicons } from "@expo/vector-icons";
-import { getFirestore, doc, getDoc, updateDoc } from "firebase/firestore";
-import { getAuth } from "firebase/auth";
+import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import * as DocumentPicker from "expo-document-picker";
 import {
@@ -32,7 +32,6 @@ import {
 } from "../hooks/responsiveLayout";
 import {
   TaskItem,
-  TaskThemeColors,
   MONTH_SHORT_NAMES,
   parseDDMMYYYYToDate,
 } from "../views/TaskListView";
@@ -65,7 +64,8 @@ import {
   stopWebEventPropagation,
 } from "./TaskAdd";
 import type { TaskComment } from "../types/taskTypes";
-import { showMessage } from "../../utils/showMessage";
+import { useTaskThemeColors } from "../hooks/taskTheme";
+import { auth, db } from "../../../config/firebase";
 
 type EditableAttachment =
   | {
@@ -100,6 +100,14 @@ const STATUS_ITEMS: { label: string; value: string }[] = [
   { label: "In progress", value: "In Progress" },
   { label: "Done", value: "Completed" },
 ];
+
+function showMessage(title: string, message: string) {
+  if (Platform.OS === "web") {
+    alert(`${title}: ${message}`);
+  } else {
+    Alert.alert(title, message);
+  }
+}
 
 function inferEffortFromMinutes(mins?: number): string {
   if (!mins || mins <= 0) return "";
@@ -153,7 +161,7 @@ export function TaskEditPane({
 
   const currentUser = useMemo(() => {
     try {
-      return getAuth().currentUser;
+      return auth.currentUser;
     } catch {
       return null;
     }
@@ -286,18 +294,7 @@ export function TaskEditPane({
   const [deletedAssignees, setDeletedAssignees] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
 
-  const themeColors = useMemo<TaskThemeColors>(
-    () => ({
-      isDarkmode: isDark,
-      pageBackground: isDark ? "#17171E" : "#F5F6FA",
-      cardSurface: isDark ? "#20232A" : "#FFFFFF",
-      subtleSurface: isDark ? "#2A2E39" : "#F8F9FB",
-      borderColor: isDark ? "#343946" : "#E5E7EB",
-      fieldText: isDark ? "#FFFFFF" : "#1E1F21",
-      mutedText: isDark ? "#A0A6B5" : "#6D6E6F",
-    }),
-    [isDark]
-  );
+  const themeColors = useTaskThemeColors();
 
   // Single lightweight Firestore document read to hydrate fields not carried in route params
   useEffect(() => {
@@ -305,7 +302,6 @@ export function TaskEditPane({
     const hydrateFullTask = async () => {
       if (!task.key) return;
       try {
-        const db = getFirestore();
         const snap = await getDoc(doc(db, "Task", task.key));
         if (cancelled || !snap.exists()) return;
         const data = snap.data() as Record<string, any>;
@@ -983,7 +979,6 @@ export function TaskEditPane({
       return;
     }
 
-    const auth = getAuth();
     const activeUser = auth.currentUser;
     if (!activeUser) {
       showMessage("Login required", "Please sign in first.");
@@ -992,7 +987,6 @@ export function TaskEditPane({
 
     try {
       setLoading(true);
-      const db = getFirestore();
       const now = Date.now();
 
       const cleanedSteps = steps

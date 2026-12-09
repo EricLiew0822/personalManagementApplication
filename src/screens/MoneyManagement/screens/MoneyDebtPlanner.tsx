@@ -7,7 +7,7 @@ import { View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Text } from "react-native-rapi-ui";
 import { MoneyParamList } from "../types/moneyNavigation";
-import { useMoney } from "../hooks/MoneyProvider";
+import { useMoney } from "../data/MoneyProvider";
 import {
   TextInput,
   Button,
@@ -32,8 +32,8 @@ import {
   longDate,
   parseSen,
   senToInput,
-} from "../hooks/moneyShared";
-import { applyRepaymentPlan, cancelRepaymentPlan, toDebtInput } from "../hooks/moneyData";
+} from "../data/moneyShared";
+import { applyRepaymentPlan, cancelRepaymentPlan, toDebtInput } from "../data/moneyData";
 import {
   SimulationResult,
   Strategy,

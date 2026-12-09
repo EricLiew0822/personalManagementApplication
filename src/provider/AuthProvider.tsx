@@ -1,5 +1,6 @@
 import React, { createContext, useState, useEffect } from "react";
-import { getAuth, onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "../config/firebase";
 
 type ContextProps = {
   user: null | boolean;
@@ -20,7 +21,6 @@ interface Props {
 }
 
 const AuthProvider = (props: Props) => {
-  const auth = getAuth();
   // user null = loading
   const [user, setUser] = useState<null | boolean>(null);
   const [email, setEmail] = useState<string>("");

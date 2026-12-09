@@ -1,5 +1,5 @@
 import { PhotoCard } from '../components/HealthPhotoCard';
-import { photos } from '../hooks/healthPhotos';
+import { photos } from '../data/healthPhotos';
 import { useState } from 'react';
 import { useToast } from '../components/HealthToast';
 import { Pulse } from '../components/HealthMotion';
@@ -7,7 +7,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useCloseScreen } from '../hooks/healthNavigation';
 import { Button, CountUp, Field, Icon, Notice, Row, Screen, Segmented, type IconName } from '../components/HealthUI';
 import { font, radius, space, useStyles, useTheme, type Theme } from '../hooks/healthTheme';
-import { useHealth } from '../hooks/HealthProvider';
+import { useHealth } from '../data/HealthProvider';
 import { addDays, timestamp } from '../engines/dates';
 
 /** Hours between two "HH:MM" times, crossing midnight if needed. */

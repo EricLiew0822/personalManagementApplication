@@ -29,7 +29,7 @@ import {
   parseNaturalLanguageTaskWithAI,
   parseVoiceTaskWithAI,
   decomposeSubtasksWithAI,
-} from "../hooks/taskIntelligence";
+} from "../engines/taskIntelligence";
 
 const MAX_VOICE_SECONDS = 25;
 

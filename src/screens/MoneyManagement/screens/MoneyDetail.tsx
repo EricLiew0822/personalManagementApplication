@@ -29,10 +29,10 @@ import {
   confirmAction,
   longDate,
   transactionTypeLabel,
-} from "../hooks/moneyShared";
-import { db } from "../hooks/moneyHost";
-import { moneyDoc } from "../hooks/moneyData";
-import { useMoney } from "../hooks/MoneyProvider";
+} from "../data/moneyShared";
+import { db } from "../data/moneyHost";
+import { moneyDoc } from "../data/moneyData";
+import { useMoney } from "../data/MoneyProvider";
 import { Badge, Button, TextInput, useMoneyColors } from "../components/MoneyUI";
 
 const MAX_COMMENT_LENGTH = 300;

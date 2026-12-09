@@ -14,14 +14,13 @@ import {
   TextInput as NativeTextInput,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { getAuth } from "firebase/auth";
 import { useResponsiveLayout, getTaskPopLiftStyle } from "../hooks/responsiveLayout";
 import {
   PriorityInsight,
   compareTasksByPriorityScore,
   getEffectivePriorityScore,
   getPriorityScoreMeta,
-} from "../hooks/taskIntelligence";
+} from "../engines/taskIntelligence";
 import {
   TaskItem,
   TaskThemeColors,
@@ -31,6 +30,7 @@ import {
   parseDDMMYYYYToDate,
   parseDueDateTimestamp,
 } from "./TaskListView";
+import { auth } from "../../../config/firebase";
 
 const DEFAULT_BOARD_SECTIONS = [
   { label: "To do", statusValue: "To Do" },
@@ -2420,7 +2420,7 @@ export default function TaskBoardView({
     };
 
     try {
-      const currentUser = getAuth().currentUser;
+      const currentUser = auth.currentUser;
       if (currentUser) {
         pushName(currentUser.displayName || currentUser.email);
       }

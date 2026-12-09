@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Text } from "react-native-rapi-ui";
 import { MoneyParamList } from "../types/moneyNavigation";
-import { useMoney } from "../hooks/MoneyProvider";
+import { useMoney } from "../data/MoneyProvider";
 import { TextInput, Button, Picker, Card, ChipGroup, InfoRow, Label, MoneyScreen, Muted } from "../components/MoneyUI";
 import {
   Frequency,
@@ -19,8 +19,8 @@ import {
   longDate,
   parseSen,
   senToInput,
-} from "../hooks/moneyShared";
-import { saveRecurring } from "../hooks/moneyData";
+} from "../data/moneyShared";
+import { saveRecurring } from "../data/moneyData";
 import { firstDueOnOrAfter, occurrencesBetween } from "../engines/recurring";
 
 export default function MoneyRecurringForm ({

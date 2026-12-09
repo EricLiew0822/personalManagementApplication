@@ -5,7 +5,7 @@ import { Badge, Button, Card, Icon, Notice, Row, Screen } from '../components/He
 import { VideoPlayer } from '../components/HealthVideoPlayer';
 import { useHealthNavigation } from '../hooks/healthNavigation';
 import { font, radius, space, useStyles, useTheme, type Theme } from '../hooks/healthTheme';
-import { useHealth } from '../hooks/HealthProvider';
+import { useHealth } from '../data/HealthProvider';
 import { embedUrl, thumbnailUrl, videoById, videoForPlan, VIDEOS, watchUrl } from '../engines/videos';
 import type { HealthParamList } from '../types/healthNavigation';
 

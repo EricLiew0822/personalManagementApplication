@@ -8,7 +8,7 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Text } from "react-native-rapi-ui";
 import { Ionicons } from "@expo/vector-icons";
 import { MoneyParamList } from "../types/moneyNavigation";
-import { useMoney } from "../hooks/MoneyProvider";
+import { useMoney } from "../data/MoneyProvider";
 import {
   Button,
   Badge,
@@ -33,8 +33,8 @@ import {
   monthLabel,
   shortDate,
   transactionTypeLabel,
-} from "../hooks/moneyShared";
-import { deleteTransaction } from "../hooks/moneyData";
+} from "../data/moneyShared";
+import { deleteTransaction } from "../data/moneyData";
 import { useDesktopShell } from "../../../components/DesktopShell";
 
 type Filter = "all" | "income" | "expense" | "transfer" | "invest";

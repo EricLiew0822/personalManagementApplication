@@ -7,7 +7,7 @@
 // due dates); transfer / investBuy / investSell are not spending
 // Large one-off expenses (e.g. a RM1,500 laptop) are excluded too, else the forecast is too pessimistic (finding 1);
 // backtesting gave the lowest P5 error this way, without dropping normal high-spend days like a trimmed mean
-import { MoneyTransaction, addDays, diffDays } from "../hooks/moneyShared";
+import { MoneyTransaction, addDays, diffDays } from "../data/moneyShared";
 
 export const ADS_WINDOW_DAYS = 30;
 export const COLD_START_DAYS = 14;

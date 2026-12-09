@@ -8,7 +8,7 @@ import {
   addDays,
   expenseCategoryNames,
   todayStr,
-} from "../hooks/moneyShared";
+} from "../data/moneyShared";
 import { analyseSpending } from "./spending";
 import { runForecast } from "./forecast";
 import { DebtInput, simulate } from "./debt";

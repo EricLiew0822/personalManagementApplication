@@ -5,7 +5,7 @@ import {
   addMonthsToKey,
   monthKey,
   monthLabel,
-} from "../hooks/moneyShared";
+} from "../data/moneyShared";
 import { monthlyFlow, netWorth } from "./portfolio";
 
 export const TREND_MONTHS = 6;

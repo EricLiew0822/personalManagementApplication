@@ -25,7 +25,7 @@ export const goalPhotos: Record<GoalType, ImageSourcePropType> = {
   stay_healthy: require('../../../../assets/health-fitness/goal-healthy.jpg'),
 };
 
-/** One photo per food in the food list (see lib/foods.ts). */
+/** One photo per food in the food list (see engines/foods.ts). */
 export const foodPhotos: Record<FoodPhoto, ImageSourcePropType> = {
   nasilemak: require('../../../../assets/health-fitness/food-nasilemak.jpg'),
   chickenrice: require('../../../../assets/health-fitness/food-chickenrice.jpg'),

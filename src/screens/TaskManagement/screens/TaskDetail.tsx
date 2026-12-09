@@ -17,8 +17,7 @@ import { MainStackParamList } from "../../../types/navigation";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Layout, TopNav, useTheme, themeColor } from "react-native-rapi-ui";
 import { Ionicons } from "@expo/vector-icons";
-import { getFirestore, doc, onSnapshot, updateDoc } from "firebase/firestore";
-import { getAuth } from "firebase/auth";
+import { doc, onSnapshot, updateDoc } from "firebase/firestore";
 import {
   MOBILE_BREAKPOINT,
   useCommentKeyboardScroll,
@@ -26,10 +25,9 @@ import {
 import {
   dispatchCommentMentionNotifications,
   extractMentionedCandidates,
-} from "../hooks/taskMentions";
+} from "../data/taskMentions";
 import type { MentionCandidate, TaskComment } from "../types/taskTypes";
 import {
-  TaskThemeColors,
   MONTH_SHORT_NAMES,
   WEEKDAY_SHORT_NAMES,
   parseDDMMYYYYToDate,
@@ -51,7 +49,8 @@ import {
   isImageAttachment,
   stopWebEventPropagation,
 } from "./TaskAdd";
-import { showMessage } from "../../utils/showMessage";
+import { useTaskThemeColors } from "../hooks/taskTheme";
+import { auth, db } from "../../../config/firebase";
 
 export type { TaskComment };
 
@@ -67,6 +66,14 @@ const STATUS_DISPLAY_LABELS: Record<string, string> = {
   "In Progress": "In progress",
   Completed: "Done",
 };
+
+function showMessage(title: string, message: string) {
+  if (Platform.OS === "web") {
+    alert(`${title}: ${message}`);
+  } else {
+    Alert.alert(title, message);
+  }
+}
 
 function inferEffortFromMinutes(mins?: number): string {
   if (!mins || mins <= 0) return "";
@@ -176,7 +183,7 @@ export function TaskDetailPane({
 
   const currentUser = useMemo(() => {
     try {
-      return getAuth().currentUser;
+      return auth.currentUser;
     } catch {
       return null;
     }
@@ -295,23 +302,11 @@ export function TaskDetailPane({
   );
   const [savedAssignees] = useState<string[]>(() => loadSavedAssignees());
 
-  const themeColors = useMemo<TaskThemeColors>(
-    () => ({
-      isDarkmode: isDark,
-      pageBackground: isDark ? "#17171E" : "#F5F6FA",
-      cardSurface: isDark ? "#20232A" : "#FFFFFF",
-      subtleSurface: isDark ? "#2A2E39" : "#F8F9FB",
-      borderColor: isDark ? "#343946" : "#E5E7EB",
-      fieldText: isDark ? "#FFFFFF" : "#1E1F21",
-      mutedText: isDark ? "#A0A6B5" : "#6D6E6F",
-    }),
-    [isDark]
-  );
+  const themeColors = useTaskThemeColors();
 
   // Real-time Firestore onSnapshot listener so collaborators see live task & comment updates
   useEffect(() => {
     if (!key) return;
-    const db = getFirestore();
     const unsub = onSnapshot(
       doc(db, "Task", key),
       (snap) => {
@@ -625,7 +620,6 @@ export function TaskDetailPane({
 
     try {
       setUpdatingTask(true);
-      const db = getFirestore();
       await updateDoc(doc(db, "Task", key), {
         status: nextStatus,
         steps: nextSteps,
@@ -678,7 +672,6 @@ export function TaskDetailPane({
 
       try {
         setUpdatingTask(true);
-        const db = getFirestore();
         await updateDoc(doc(db, "Task", key), {
           steps: nextSteps,
           status: nextStatus,
@@ -769,7 +762,6 @@ export function TaskDetailPane({
     const trimmed = commentInput.trim();
     if (!trimmed) return;
 
-    const auth = getAuth();
     const activeUser = auth.currentUser;
     if (!activeUser) {
       showMessage("Login required", "Please sign in to post a comment.");
@@ -778,7 +770,6 @@ export function TaskDetailPane({
 
     try {
       setSubmittingComment(true);
-      const db = getFirestore();
       const now = Date.now();
 
       const newComment: TaskComment = {
@@ -834,7 +825,6 @@ export function TaskDetailPane({
   const handleDeleteComment = useCallback(
     async (commentId: string) => {
       try {
-        const db = getFirestore();
         const updatedComments = comments.filter((c) => c.id !== commentId);
         const now = Date.now();
 

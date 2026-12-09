@@ -5,7 +5,7 @@ import { Switch, View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Text } from "react-native-rapi-ui";
 import { MoneyParamList } from "../types/moneyNavigation";
-import { useMoney } from "../hooks/MoneyProvider";
+import { useMoney } from "../data/MoneyProvider";
 import { TextInput, Button, Picker, Banner, ChipGroup, Label, MoneyScreen, Muted, styles as ui, useMoneyColors } from "../components/MoneyUI";
 import {
   errorText,
@@ -16,8 +16,8 @@ import {
   parseSen,
   senToInput,
   transactionTypeLabel,
-} from "../hooks/moneyShared";
-import { updateTransaction } from "../hooks/moneyData";
+} from "../data/moneyShared";
+import { updateTransaction } from "../data/moneyData";
 
 type FormType = "expense" | "income" | "transfer";
 

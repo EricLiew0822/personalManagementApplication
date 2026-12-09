@@ -3,6 +3,7 @@ import {
   Platform,
   KeyboardAvoidingView,
   ScrollView,
+  Alert,
   StyleSheet,
   View,
 } from "react-native";
@@ -19,15 +20,21 @@ import {
 } from "react-native-rapi-ui";
 import { Ionicons } from "@expo/vector-icons";
 import {
-  getFirestore,
   addDoc,
   collection,
   query,
   where,
   getDocs,
 } from "firebase/firestore";
-import { getAuth } from "firebase/auth";
-import { showMessage } from "../../utils/showMessage";
+import { auth, db } from "../../../config/firebase";
+
+function showMessage(title: string, message: string) {
+  if (Platform.OS === "web") {
+    alert(`${title}: ${message}`);
+  } else {
+    Alert.alert(title, message);
+  }
+}
 
 export default function TaskCategoryAdd({
   navigation,
@@ -59,7 +66,6 @@ export default function TaskCategoryAdd({
       return;
     }
 
-    const auth = getAuth();
     const currentUser = auth.currentUser;
 
     if (!currentUser) {
@@ -70,7 +76,6 @@ export default function TaskCategoryAdd({
     try {
       setLoading(true);
 
-      const db = getFirestore();
 
       const q = query(
         collection(db, "TaskCategory"),

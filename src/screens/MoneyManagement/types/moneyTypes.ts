@@ -15,4 +15,4 @@ export type {
   RepaymentPlan,
   NetWorthSnapshot,
   MoneySettings,
-} from "../hooks/moneyShared";
+} from "../data/moneyShared";

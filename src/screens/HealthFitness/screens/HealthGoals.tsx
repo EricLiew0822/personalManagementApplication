@@ -2,17 +2,17 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, Card, Field, Icon, IconBadge, Notice, Row, Screen, Stepper, num, type IconName } from '../components/HealthUI';
 import { font, radius, space, useStyles, useTheme, type Theme } from '../hooks/healthTheme';
-import { useHealth } from '../hooks/HealthProvider';
+import { useHealth } from '../data/HealthProvider';
 import { macroTargets } from '../engines/insights';
 import { GOAL_PRESETS, type GoalType, type Goals } from '../types/healthTypes';
-import { remindersSupported, scheduleDailyReminder } from '../hooks/healthReminders';
-import { demoTools, useFirebase } from '../hooks/healthConfig';
+import { remindersSupported, scheduleDailyReminder } from '../data/healthReminders';
+import { demoTools, useFirebase } from '../data/healthConfig';
 import { buildDemoWeek, isDemo } from '../engines/demo';
 import { newId } from '../engines/dates';
 import { useToast } from '../components/HealthToast';
 import { PressableScale } from '../components/HealthMotion';
 import { PhotoCard } from '../components/HealthPhotoCard';
-import { goalPhotos } from '../hooks/healthPhotos';
+import { goalPhotos } from '../data/healthPhotos';
 import { useAppPreferences } from '../../../provider/AppPreferencesProvider';
 
 const GOAL_OPTIONS: { value: GoalType; label: string; detail: string; icon: IconName }[] = [

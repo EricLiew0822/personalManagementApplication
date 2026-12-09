@@ -9,7 +9,7 @@ import { Text } from "react-native-rapi-ui";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { MoneyParamList } from "../types/moneyNavigation";
-import { useMoney } from "../hooks/MoneyProvider";
+import { useMoney } from "../data/MoneyProvider";
 import {
   TextInput,
   Button,
@@ -33,8 +33,8 @@ import {
   isValidDateStr,
   parseSen,
   senToInput,
-} from "../hooks/moneyShared";
-import { addTransaction, saveSettings } from "../hooks/moneyData";
+} from "../data/moneyShared";
+import { addTransaction, saveSettings } from "../data/moneyData";
 import {
   aiRequestsLeft,
   prepareReceiptImage,

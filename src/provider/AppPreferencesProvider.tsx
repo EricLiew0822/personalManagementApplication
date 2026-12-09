@@ -14,7 +14,7 @@ import {
   translateNode,
   translateText,
 } from "../i18n/translations";
-import { setActiveCurrencyDisplay } from "../screens/MoneyManagement/hooks/moneyShared";
+import { setActiveCurrencyDisplay } from "../screens/MoneyManagement/data/moneyShared";
 
 export type { AppLanguageCode };
 

@@ -19,7 +19,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { getAuth, signOut } from "firebase/auth";
+import { signOut } from "firebase/auth";
 import { AuthContext } from "../../provider/AuthProvider";
 import { useAppPreferences } from "../../provider/AppPreferencesProvider";
 import { useAppTheme } from "../../theme/appTheme";
@@ -27,6 +27,7 @@ import {
   DesktopModuleKey,
   useDesktopShell,
 } from "./DesktopShellContext";
+import { auth as firebaseAuth } from "../../config/firebase";
 
 interface ShellChromePalette {
   bg: string;
@@ -315,7 +316,7 @@ export default function DesktopAppShell({
   const handleLogout = () => {
     setAccountMenuOpen(false);
     const performSignOut = () => {
-      void signOut(getAuth()).catch((err) => {
+      void signOut(firebaseAuth).catch((err) => {
         console.error("Sign out error:", err);
       });
     };

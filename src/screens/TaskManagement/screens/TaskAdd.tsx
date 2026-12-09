@@ -12,6 +12,7 @@ import {
   Image,
   ScrollView,
   StyleSheet,
+  Alert,
   Pressable,
   Linking,
   PanResponder,
@@ -24,15 +25,14 @@ import { MainStackParamList } from "../../../types/navigation";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Layout, TopNav, useTheme, themeColor } from "react-native-rapi-ui";
 import { Ionicons } from "@expo/vector-icons";
-import { getFirestore, addDoc, collection } from "firebase/firestore";
-import { getAuth } from "firebase/auth";
+import { addDoc, collection } from "firebase/firestore";
 import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import * as DocumentPicker from "expo-document-picker";
 import {
   MOBILE_BREAKPOINT,
   useCommentKeyboardScroll,
 } from "../hooks/responsiveLayout";
-import { decomposeSubtasksWithAI } from "../hooks/taskIntelligence";
+import { decomposeSubtasksWithAI } from "../engines/taskIntelligence";
 import {
   TaskItem,
   TaskThemeColors,
@@ -60,7 +60,8 @@ import type {
   TaskComment,
   TaskAddPrefill,
 } from "../types/taskTypes";
-import { showMessage } from "../../utils/showMessage";
+import { useTaskThemeColors } from "../hooks/taskTheme";
+import { auth, db } from "../../../config/firebase";
 
 export type { TaskStep, TaskAttachment, TaskAddPrefill };
 
@@ -142,6 +143,14 @@ export type OpenPopoverType =
   | "effort"
   | "category"
   | "commentSort";
+
+function showMessage(title: string, message: string) {
+  if (Platform.OS === "web") {
+    alert(`${title}: ${message}`);
+  } else {
+    Alert.alert(title, message);
+  }
+}
 
 export function getStartOfDayMs(d: Date): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -1556,7 +1565,7 @@ export function TaskAddPane({
 
   const currentUser = useMemo(() => {
     try {
-      return getAuth().currentUser;
+      return auth.currentUser;
     } catch {
       return null;
     }
@@ -1649,18 +1658,7 @@ export function TaskAddPane({
   const [deletedAssignees, setDeletedAssignees] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
 
-  const themeColors = useMemo<TaskThemeColors>(
-    () => ({
-      isDarkmode: isDark,
-      pageBackground: isDark ? "#17171E" : "#F5F6FA",
-      cardSurface: isDark ? "#20232A" : "#FFFFFF",
-      subtleSurface: isDark ? "#2A2E39" : "#F8F9FB",
-      borderColor: isDark ? "#343946" : "#E5E7EB",
-      fieldText: isDark ? "#FFFFFF" : "#1E1F21",
-      mutedText: isDark ? "#A0A6B5" : "#6D6E6F",
-    }),
-    [isDark]
-  );
+  const themeColors = useTaskThemeColors();
 
   // Sync prefillDueDate prop
   useEffect(() => {
@@ -2303,7 +2301,6 @@ export function TaskAddPane({
       return;
     }
 
-    const auth = getAuth();
     const activeUser = auth.currentUser;
     if (!activeUser) {
       showMessage("Login required", "Please sign in first.");
@@ -2312,7 +2309,6 @@ export function TaskAddPane({
 
     try {
       setLoading(true);
-      const db = getFirestore();
       const currentTime = Date.now();
 
       const cleanedSteps = steps

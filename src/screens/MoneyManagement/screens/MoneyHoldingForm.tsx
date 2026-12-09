@@ -5,7 +5,7 @@ import React, { useState } from "react";
 import { View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { MoneyParamList } from "../types/moneyNavigation";
-import { useMoney } from "../hooks/MoneyProvider";
+import { useMoney } from "../data/MoneyProvider";
 import { TextInput, Button, Card, ChipGroup, InfoRow, Label, MoneyScreen, Muted } from "../components/MoneyUI";
 import {
   AssetType,
@@ -14,9 +14,9 @@ import {
   formatSen,
   isValidDateStr,
   parseSen,
-} from "../hooks/moneyShared";
-import { addHolding } from "../hooks/moneyData";
-import { API_NINJAS_KEY, EODHD_API_KEY } from "../hooks/moneyApiKeys";
+} from "../data/moneyShared";
+import { addHolding } from "../data/moneyData";
+import { API_NINJAS_KEY, EODHD_API_KEY } from "../data/moneyApiKeys";
 
 const NO_ACCOUNT = "__none__";
 

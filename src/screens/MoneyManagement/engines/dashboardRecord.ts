@@ -10,7 +10,7 @@ import {
   MoneyTransaction,
   NetWorthSnapshot,
   monthKey,
-} from "../hooks/moneyShared";
+} from "../data/moneyShared";
 import { buildDashboard } from "./dashboard";
 import { ForecastResult } from "./forecast";
 import { netWorth } from "./portfolio";

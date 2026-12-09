@@ -3,6 +3,7 @@
 
 import { useMemo } from 'react';
 import { useTheme as useAppTheme } from 'react-native-rapi-ui';
+import { palettes, type AppColors } from '../../../theme/appTheme';
 
 export interface Palette {
   bg: string;
@@ -43,17 +44,22 @@ export interface Palette {
   heroSleepEnd: string;
 }
 
+// Base colours come from the shared app theme; data and hero colours are Health-only.
+const base = (p: AppColors) => ({
+  bg: p.background,
+  surface: p.surface,
+  surfaceAlt: p.surfaceSubtle,
+  text: p.text,
+  textMuted: p.textSecondary,
+  border: p.border,
+  primary: p.primary,
+  primaryStrong: p.primaryStrong,
+  primarySoft: p.primarySoft,
+  onPrimary: p.onPrimary,
+});
+
 const light: Palette = {
-  bg: '#F7F7F8',
-  surface: '#FFFFFF',
-  surfaceAlt: '#F1F2F4',
-  text: '#202124',
-  textMuted: '#656970',
-  border: '#E2E4E8',
-  primary: '#E75246',
-  primaryStrong: '#C83F35',
-  primarySoft: '#FCEAE8',
-  onPrimary: '#FFFFFF',
+  ...base(palettes.light),
   calories: '#E8890C',
   protein: '#5B5BD6',
   carbs: '#0C8EC7',
@@ -79,16 +85,7 @@ const light: Palette = {
 };
 
 const dark: Palette = {
-  bg: '#171719',
-  surface: '#202124',
-  surfaceAlt: '#292A2E',
-  text: '#F7F7F8',
-  textMuted: '#BABDC3',
-  border: '#383A40',
-  primary: '#FF756A',
-  primaryStrong: '#E75246',
-  primarySoft: '#402522',
-  onPrimary: '#FFFFFF',
+  ...base(palettes.dark),
   calories: '#F5A524',
   protein: '#8A8AF0',
   carbs: '#38B6EE',

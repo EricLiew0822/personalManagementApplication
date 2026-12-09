@@ -8,7 +8,7 @@ import { Button, Card, CountUp, Icon, IconBadge, Row, Screen, Segmented, type Ic
 import { FadeIn } from '../components/HealthMotion';
 import { useHealthNavigation } from '../hooks/healthNavigation';
 import { font, radius, space, useStyles, useTheme, type Theme } from '../hooks/healthTheme';
-import { useHealth } from '../hooks/HealthProvider';
+import { useHealth } from '../data/HealthProvider';
 import { lastNDays, shortLabel } from '../engines/dates';
 import { loggingStreak, longDate, shortDay } from '../engines/insights';
 import { dayTotals } from '../engines/nutrition';

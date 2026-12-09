@@ -504,6 +504,41 @@ export async function syncMemberRolesToInvitations(
 }
 
 /**
+ * Declines every pending or accepted invitation for a project, so members lose access
+ * and reconcileMissingOwnedProjects does not restore it. Throws if any update fails.
+ */
+export async function revokeProjectInvitations(
+  db: Firestore,
+  ownerUid: string,
+  projectId: string
+): Promise<void> {
+  if (!ownerUid || !projectId) return;
+  const snap = await getDocs(
+    query(
+      collection(db, "ProjectInvitation"),
+      where("ownerUid", "==", ownerUid)
+    )
+  );
+  const respondedAt = Date.now();
+  await Promise.all(
+    snap.docs
+      .filter((d) => {
+        const data = d.data() as Partial<ProjectInvitationItem>;
+        return (
+          data.projectId === projectId &&
+          (data.status === "pending" || data.status === "accepted")
+        );
+      })
+      .map((d) =>
+        updateDoc(doc(db, "ProjectInvitation", d.id), {
+          status: "declined",
+          respondedAt,
+        })
+      )
+  );
+}
+
+/**
  * Checks active outgoing invitations owned by `ownerUid` and restores any non-primary
  * project missing from `TaskProject/{ownerUid}.extraProjects` (along with its active
  * invited members). Returns the merged list if recovery ran, or null otherwise.

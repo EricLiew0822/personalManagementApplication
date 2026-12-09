@@ -7,7 +7,7 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Text } from "react-native-rapi-ui";
 import { Ionicons } from "@expo/vector-icons";
 import { MoneyParamList } from "../types/moneyNavigation";
-import { useMoney } from "../hooks/MoneyProvider";
+import { useMoney } from "../data/MoneyProvider";
 import {
   Button,
   Badge,
@@ -29,8 +29,8 @@ import {
   formatSen,
   longDate,
   shortDate,
-} from "../hooks/moneyShared";
-import { deactivateRecurring, markRecurringPaid } from "../hooks/moneyData";
+} from "../data/moneyShared";
+import { deactivateRecurring, markRecurringPaid } from "../data/moneyData";
 import { describeSchedule } from "../engines/recurring";
 
 export default function MoneyRecurring({

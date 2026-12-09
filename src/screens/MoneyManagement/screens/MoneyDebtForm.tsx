@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Text } from "react-native-rapi-ui";
 import { MoneyParamList } from "../types/moneyNavigation";
-import { useMoney } from "../hooks/MoneyProvider";
+import { useMoney } from "../data/MoneyProvider";
 import { TextInput, Button, Card, ChipGroup, InfoRow, Label, MoneyScreen, Muted, useMoneyColors } from "../components/MoneyUI";
 import {
   DebtType,
@@ -15,8 +15,8 @@ import {
   formatSen,
   parseSen,
   senToInput,
-} from "../hooks/moneyShared";
-import { saveDebt } from "../hooks/moneyData";
+} from "../data/moneyShared";
+import { saveDebt } from "../data/moneyData";
 import { minimumDoesNotReduce, payoffWithMinimum } from "../engines/debt";
 
 export default function MoneyDebtForm({

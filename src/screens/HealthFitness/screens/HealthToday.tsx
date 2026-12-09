@@ -1,5 +1,5 @@
 import { PhotoCard } from '../components/HealthPhotoCard';
-import { photos, workoutPhotos } from '../hooks/healthPhotos';
+import { photos, workoutPhotos } from '../data/healthPhotos';
 import { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import { thumbnailUrl, videoForPlan } from '../engines/videos';
@@ -8,7 +8,7 @@ import { MiniRing, Ring } from '../components/HealthCharts';
 import { FadeIn, PressableScale, Pulse } from '../components/HealthMotion';
 import { Badge, Bar, Button, Card, CountUp, Icon, IconBadge, Notice, Row, Screen, type IconName } from '../components/HealthUI';
 import { font, radius, space, useStyles, useTheme, type Theme } from '../hooks/healthTheme';
-import { useHealth } from '../hooks/HealthProvider';
+import { useHealth } from '../data/HealthProvider';
 import ModuleSwitcher from '../../../components/ModuleSwitcher';
 import HealthMoreMenu from '../components/HealthMoreMenu';
 import { estimateBurn, greeting, longDate, loggingStreak, macroTargets, shortDay } from '../engines/insights';

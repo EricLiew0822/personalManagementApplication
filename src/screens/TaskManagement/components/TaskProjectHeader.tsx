@@ -13,12 +13,10 @@ import {
   TextInput as NativeTextInput,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
 import { showTaskMessage } from "../views/TaskListView";
 import { useResponsiveLayout } from "../hooks/responsiveLayout";
 import { useAppPreferences } from "../../../provider/AppPreferencesProvider";
-import { sendProjectInvitation } from "../hooks/projectInvitations";
+import { sendProjectInvitation } from "../data/projectInvitations";
 import type {
   TaskItem,
   TaskThemeColors,
@@ -28,6 +26,7 @@ import type {
   ExtraProjectItem,
   ProjectSettingsState,
 } from "../types/taskTypes";
+import { auth, db } from "../../../config/firebase";
 
 export type {
   ProjectAccessScope,
@@ -101,7 +100,7 @@ export function getUserInitials(name?: string | null, email?: string | null) {
 
 function getCurrentUserIdentity() {
   try {
-    const user = getAuth().currentUser;
+    const user = auth.currentUser;
     const email = user?.email ?? "user@workspace.local";
     const name =
       user?.displayName?.trim() ||
@@ -344,7 +343,7 @@ export function ShareProjectModal({
     setInviting(true);
     setInviteFeedback(null);
     try {
-      const result = await sendProjectInvitation(getFirestore(), {
+      const result = await sendProjectInvitation(db, {
         targetEmail: raw,
         role: inviteRole,
         projectId,
@@ -1486,6 +1485,8 @@ export type TaskProjectHeaderProps = {
   onSelectViewMode: (mode: string) => void;
   onUpdateSettings: (patch: Partial<ProjectSettingsState>) => void;
   onNavigateAdd?: () => void;
+  // Shown in the actions menu only when provided (owned, non-default projects).
+  onDeleteProject?: () => void;
 };
 
 export default function TaskProjectHeader({
@@ -1499,6 +1500,7 @@ export default function TaskProjectHeader({
   projectOwner,
   onSelectViewMode,
   onUpdateSettings,
+  onDeleteProject,
 }: TaskProjectHeaderProps) {
   const { width: windowWidth } = useWindowDimensions();
   const {
@@ -1528,7 +1530,7 @@ export default function TaskProjectHeader({
   const [titleHovered, setTitleHovered] = useState<boolean>(false);
   const [actionsBtnHovered, setActionsBtnHovered] = useState<boolean>(false);
   const [hoveredActionKey, setHoveredActionKey] = useState<
-    null | "rename" | "share" | "copy"
+    null | "rename" | "share" | "copy" | "delete"
   >(null);
   const [shareHovered, setShareHovered] = useState<boolean>(false);
 
@@ -2114,6 +2116,44 @@ export default function TaskProjectHeader({
                   Copy project link
                 </NativeText>
               </Pressable>
+              {onDeleteProject ? (
+                <Pressable
+                  onPress={() => {
+                    setHoveredActionKey(null);
+                    setActivePopover(null);
+                    onDeleteProject();
+                  }}
+                  onHoverIn={() => setHoveredActionKey("delete")}
+                  onHoverOut={() =>
+                    setHoveredActionKey((prev) =>
+                      prev === "delete" ? null : prev
+                    )
+                  }
+                  style={({ pressed }) => [
+                    styles.popoverActionRow,
+                    (pressed || hoveredActionKey === "delete") && {
+                      backgroundColor: subtleSurface,
+                    },
+                    Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
+                  ]}
+                >
+                  <Ionicons
+                    name="trash-outline"
+                    size={15}
+                    color="#DC4C3E"
+                    style={{ marginRight: 8 }}
+                  />
+                  <NativeText
+                    style={{
+                      color: "#DC4C3E",
+                      fontSize: 13,
+                      fontWeight: hoveredActionKey === "delete" ? "600" : "400",
+                    }}
+                  >
+                    Delete project
+                  </NativeText>
+                </Pressable>
+              ) : null}
             </View>
           </View>
         </Modal>

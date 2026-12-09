@@ -7,7 +7,7 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Text } from "react-native-rapi-ui";
 import { Ionicons } from "@expo/vector-icons";
 import { MoneyParamList, MoneyNoParamScreen } from "../types/moneyNavigation";
-import { useMoney } from "../hooks/MoneyProvider";
+import { useMoney } from "../data/MoneyProvider";
 import {
   Button,
   Card,
@@ -26,8 +26,8 @@ import {
   formatSen,
   shortDate,
   showMessage,
-} from "../hooks/moneyShared";
-import { loadSampleData, markRecurringPaid } from "../hooks/moneyData";
+} from "../data/moneyShared";
+import { loadSampleData, markRecurringPaid } from "../data/moneyData";
 import { useDesktopShell } from "../../../components/DesktopShell";
 
 type MenuItem = { label: string; icon: IconName; screen: MoneyNoParamScreen };

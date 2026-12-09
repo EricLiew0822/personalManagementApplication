@@ -1,7 +1,7 @@
 // Engine B – Cash-Flow Forecast Engine (Innovation 1)
 // B(d) = B(d−1) + In(d) − Out(d) − ADS, d = 1 … N
 // safe daily spending = min over d of (B₀ + recurring net up to day d − S) ÷ d
-import { MoneyAccount, RecurringItem, addDays } from "../hooks/moneyShared";
+import { MoneyAccount, RecurringItem, addDays } from "../data/moneyShared";
 import { occurrencesBetween } from "./recurring";
 
 export const FORECAST_DAYS = 30;

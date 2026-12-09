@@ -7,8 +7,8 @@ import {
   type GeminiContent,
 } from "../../../config/gemini";
 import type { CoachMessage, HealthData } from "../types/healthTypes";
-import type { DailyRecommendation } from "../engines/recommend";
-import { offlineReply } from "../engines/offlineCoach";
+import type { DailyRecommendation } from "./recommend";
+import { offlineReply } from "./offlineCoach";
 
 export const coachIsOnline = hasGeminiApiKey();
 

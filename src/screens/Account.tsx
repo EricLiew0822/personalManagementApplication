@@ -9,12 +9,12 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
-import { getAuth } from "firebase/auth";
 import ModuleMoreMenu, { confirmSignOut } from "../components/ModuleMoreMenu";
 import { AppScreen } from "../components/AppUI";
 import { radii, spacing, useAppTheme } from "../theme/appTheme";
 import { useAppPreferences, type AppThemeMode } from "../provider/AppPreferencesProvider";
 import type { SettingsSheetKey } from "../types/navigation";
+import { auth } from "../config/firebase";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 type ProfileAction = "edit" | "qr" | "scan";
@@ -223,7 +223,7 @@ function ColorModeSheet({ visible, onClose }: { visible: boolean; onClose: () =>
 }
 
 function readUser() {
-  const u = getAuth().currentUser;
+  const u = auth.currentUser;
   const email = u?.email ?? "";
   const photo = typeof u?.photoURL === "string" && /^https?:\/\//i.test(u.photoURL) ? u.photoURL : "";
   return {

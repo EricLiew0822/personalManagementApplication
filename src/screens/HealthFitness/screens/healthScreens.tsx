@@ -26,7 +26,7 @@ import HealthLogWeight from "./HealthLogWeight";
 import HealthWorkouts from "./HealthWorkouts";
 import HealthVideo from "./HealthVideo";
 
-export { HealthProvider, useHealth } from "../hooks/HealthProvider";
+export { HealthProvider, useHealth } from "../data/HealthProvider";
 export { ToastProvider, useToast } from "../components/HealthToast";
 export type {
   HealthParamList,

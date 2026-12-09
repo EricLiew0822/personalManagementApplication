@@ -28,22 +28,27 @@ import ModuleSwitcher from "../../../components/ModuleSwitcher";
 import MoneyMoreMenu from "./MoneyMoreMenu";
 import { useFloatingTabBarSpace } from "../../../components/FloatingTabBar";
 import { useCollapseOnScroll } from "../../../components/navBarCollapse";
+import { palettes } from "../../../theme/appTheme";
 
 export type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
+const L = palettes.light;
+const D = palettes.dark;
+
+// Base colours come from the shared app theme; chart colours are Money-only.
 const LIGHT = {
-  page: "#F7F7F8",
-  card: "#FFFFFF",
-  subtle: "#F1F2F4", // cells and bar backgrounds
-  border: "#E2E4E8",
-  text: "#202124",
-  muted: "#656970",
-  primary: "#E75246", // icons, links, outline buttons
-  button: "#C83F35", // solid buttons (white text)
-  income: "#16805C",
-  expense: "#A8241A",
-  warning: "#A66500",
-  danger: "#A8241A", // solid delete button (white text)
+  page: L.background,
+  card: L.surface,
+  subtle: L.surfaceSubtle, // cells and bar backgrounds
+  border: L.border,
+  text: L.text,
+  muted: L.textSecondary,
+  primary: L.primary, // icons, links, outline buttons
+  button: L.primaryStrong, // solid buttons (white text)
+  income: L.success,
+  expense: L.danger,
+  warning: L.warning,
+  danger: L.danger, // solid delete button (white text)
   // Charts: each series always keeps the same colour
   chartIncome: "#2A78D6",
   chartSpent: "#EB6834",
@@ -52,18 +57,18 @@ const LIGHT = {
 };
 
 const DARK: typeof LIGHT = {
-  page: "#171719",
-  card: "#202124",
-  subtle: "#292A2E",
-  border: "#383A40",
-  text: "#F7F7F8",
-  muted: "#BABDC3",
-  primary: "#FF756A",
-  button: "#E75246",
-  income: "#52C99A",
-  expense: "#FF6B61",
-  warning: "#F2B84B",
-  danger: "#B9362E",
+  page: D.background,
+  card: D.surface,
+  subtle: D.surfaceSubtle,
+  border: D.border,
+  text: D.text,
+  muted: D.textSecondary,
+  primary: D.primary,
+  button: D.primaryStrong,
+  income: D.success,
+  expense: D.danger,
+  warning: D.warning,
+  danger: "#B9362E", // darker than the theme's danger so white text stays readable
   chartIncome: "#3987E5",
   chartSpent: "#D95926",
   chartInvested: "#9085E9",

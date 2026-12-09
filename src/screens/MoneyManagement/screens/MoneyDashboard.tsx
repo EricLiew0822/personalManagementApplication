@@ -8,7 +8,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { MoneyParamList } from "../types/moneyNavigation";
-import { useMoney } from "../hooks/MoneyProvider";
+import { useMoney } from "../data/MoneyProvider";
 import {
   Button,
   Card,
@@ -30,7 +30,7 @@ import {
   monthLabel,
   shortDate,
   showMessage,
-} from "../hooks/moneyShared";
+} from "../data/moneyShared";
 import { MonthFlow, axisText, buildDashboard, niceMax } from "../engines/dashboard";
 import { buildDashboardHtml } from "../engines/dashboardReport";
 

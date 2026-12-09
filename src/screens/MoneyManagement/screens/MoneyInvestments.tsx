@@ -8,7 +8,7 @@ import { Text } from "react-native-rapi-ui";
 import { Ionicons } from "@expo/vector-icons";
 import { LineChart, PieChart } from "react-native-chart-kit";
 import { MoneyParamList } from "../types/moneyNavigation";
-import { useMoney } from "../hooks/MoneyProvider";
+import { useMoney } from "../data/MoneyProvider";
 import {
   Button,
   Badge,
@@ -31,7 +31,7 @@ import {
   formatSen,
   monthKey,
   monthLabel,
-} from "../hooks/moneyShared";
+} from "../data/moneyShared";
 import { allocation, holdingPL, monthlyFlow, portfolioTotals } from "../engines/portfolio";
 import { isPriceStale } from "../engines/prices";
 

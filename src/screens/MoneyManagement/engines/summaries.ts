@@ -1,6 +1,6 @@
 // Numbers-and-dates-only summaries sent to the AI, plus the rule templates used when AI is unavailable
 // Kept here (not in screens) so the evaluation script's test summaries match what the app really sends
-import { Debt, debtTypeLabel, monthlyDate, parseDate } from "../hooks/moneyShared";
+import { Debt, debtTypeLabel, monthlyDate, parseDate } from "../data/moneyShared";
 import { ForecastResult } from "./forecast";
 import { SpendingResult } from "./spending";
 import { SimulationResult, Strategy } from "./debt";

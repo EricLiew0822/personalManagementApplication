@@ -1,7 +1,7 @@
 // Turns DashboardData into printable A4 HTML.
 // Content, order and wording mirror MoneyDashboard.tsx; keep the two in sync.
 // Charts and swatches are SVG: browsers drop background colours when printing, SVG colours survive
-import { MONTH_NAMES, formatSen, longDate, monthLabel, shortDate } from "../hooks/moneyShared";
+import { MONTH_NAMES, formatSen, longDate, monthLabel, shortDate } from "../data/moneyShared";
 import { DashboardData, MonthFlow, axisText, niceMax } from "./dashboard";
 
 const BLUE = "#2a78d6"; // Income

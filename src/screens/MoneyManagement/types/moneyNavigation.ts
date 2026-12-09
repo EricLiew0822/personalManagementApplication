@@ -1,7 +1,7 @@
 // Names and params of all Money screens.
 // The host app merges it into its own param list:
 //   export type MainStackParamList = { ...existing screens } & MoneyParamList;
-import type { MoneyTransaction } from "../hooks/moneyShared";
+import type { MoneyTransaction } from "../data/moneyShared";
 
 export type MoneyParamList = {
   MoneyManagement: undefined; // entry screen

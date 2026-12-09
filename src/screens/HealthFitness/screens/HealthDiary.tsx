@@ -4,13 +4,13 @@ import { Badge, Card, CountUp, Icon, IconBadge, IconButton, Notice, Row, Screen,
 import { FadeIn } from '../components/HealthMotion';
 import { useHealthNavigation } from '../hooks/healthNavigation';
 import { font, radius, space, useStyles, useTheme, type Theme } from '../hooks/healthTheme';
-import { useHealth } from '../hooks/HealthProvider';
+import { useHealth } from '../data/HealthProvider';
 import HealthCalendarStrip from '../components/HealthCalendarStrip';
 import { estimateBurn, longDate } from '../engines/insights';
 import { dayTotals } from '../engines/nutrition';
 import type { MealLog, MealSlot } from '../types/healthTypes';
 import { photoForFood } from '../engines/foods';
-import { foodPhotos } from '../hooks/healthPhotos';
+import { foodPhotos } from '../data/healthPhotos';
 import { useAppPreferences } from '../../../provider/AppPreferencesProvider';
 
 const SLOTS: { slot: MealSlot; title: string; icon: IconName }[] = [

@@ -1,5 +1,6 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Image,
   Platform,
   Pressable,
@@ -26,11 +27,10 @@ import {
   useCameraPermissions,
 } from "expo-camera";
 import { TextInputMask, MaskService } from "react-native-masked-text";
-import { getAuth, updateProfile, User } from "firebase/auth";
+import { updateProfile, User } from "firebase/auth";
 import {
   doc,
   getDoc,
-  getFirestore,
   serverTimestamp,
   setDoc,
 } from "firebase/firestore";
@@ -52,9 +52,17 @@ import { MainStackParamList } from "../types/navigation";
 import { AuthContext } from "../provider/AuthProvider";
 import { useAppPreferences } from "../provider/AppPreferencesProvider";
 import { useAppTheme } from "../theme/appTheme";
-import { showMessage } from "./utils/showMessage";
+import { auth, db } from "../config/firebase";
 
 type Gender = "Male" | "Female" | "";
+
+function showMessage(title: string, message: string) {
+  if (Platform.OS === "web") {
+    alert(`${title}: ${message}`);
+  } else {
+    Alert.alert(title, message);
+  }
+}
 
 function validPhotoURL(value: unknown): string {
   return typeof value === "string" && /^https?:\/\//i.test(value.trim())
@@ -69,8 +77,6 @@ export default function Profile({
   const { isDarkmode } = useTheme();
   const { colors } = useAppTheme();
   const { tr } = useAppPreferences();
-  const auth = getAuth();
-  const db = getFirestore();
   const storage = getStorage();
   const { refreshDisplayName } = useContext(AuthContext);
   const [permission, requestPermission] = useCameraPermissions();
@@ -145,7 +151,7 @@ export default function Profile({
     } finally {
       setLoading(false);
     }
-  }, [auth, db]);
+  }, []);
 
   // Refresh after switching back to the Profile tab.
   useFocusEffect(

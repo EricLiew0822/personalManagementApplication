@@ -5,10 +5,10 @@ import * as Device from "expo-device";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Text } from "react-native-rapi-ui";
 import { MoneyParamList } from "../types/moneyNavigation";
-import { useMoney } from "../hooks/MoneyProvider";
+import { useMoney } from "../data/MoneyProvider";
 import { TextInput, Button, Card, InfoRow, Label, MoneyScreen, Muted, SectionTitle, styles as ui } from "../components/MoneyUI";
-import { errorText, formatSen, parseSen, senToInput } from "../hooks/moneyShared";
-import { saveSettings } from "../hooks/moneyData";
+import { errorText, formatSen, parseSen, senToInput } from "../data/moneyShared";
+import { saveSettings } from "../data/moneyData";
 import { AI_DAILY_LIMIT, aiRequestsLeft } from "../engines/ai";
 import { runBenchmark } from "../engines/benchmark";
 import {
@@ -16,7 +16,7 @@ import {
   COINGECKO_DEMO_KEY,
   EODHD_API_KEY,
   GEMINI_MODEL,
-} from "../hooks/moneyApiKeys";
+} from "../data/moneyApiKeys";
 
 export default function MoneyPreferences ({
   navigation,

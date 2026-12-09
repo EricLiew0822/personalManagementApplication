@@ -4,7 +4,7 @@ import { Switch, View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Text } from "react-native-rapi-ui";
 import { MoneyParamList } from "../types/moneyNavigation";
-import { useMoney } from "../hooks/MoneyProvider";
+import { useMoney } from "../data/MoneyProvider";
 import { TextInput, Button, ChipGroup, Label, MoneyScreen, Muted, styles as ui } from "../components/MoneyUI";
 import {
   AccountType,
@@ -12,8 +12,8 @@ import {
   errorText,
   parseSen,
   senToInput,
-} from "../hooks/moneyShared";
-import { saveAccount } from "../hooks/moneyData";
+} from "../data/moneyShared";
+import { saveAccount } from "../data/moneyData";
 
 export default function MoneyAccountForm({
   navigation,

@@ -14,7 +14,6 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Layout, Text, useTheme } from "react-native-rapi-ui";
 import { useDesktopShell } from "../../../components/DesktopShell";
 import {
-  getFirestore,
   collection,
   getDoc,
   onSnapshot,
@@ -24,7 +23,7 @@ import {
   updateDoc,
   doc,
 } from "firebase/firestore";
-import { getAuth, onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged } from "firebase/auth";
 import { getStorage, ref, deleteObject } from "firebase/storage";
 import { TaskStep, TaskAddPane, TaskAddPrefill } from "./TaskAdd";
 import { TaskDetailPane, TaskComment } from "./TaskDetail";
@@ -69,18 +68,19 @@ import {
   resolveUserPermissionsForTask,
   subscribeToAccessibleTasksForUser,
   syncProjectMemberEmailsToTasks,
-} from "../hooks/projectAccess";
+} from "../data/projectAccess";
 import {
   reconcileMissingOwnedProjects,
   respondToProjectInvitation,
   subscribeToIncomingInvitations,
   syncMemberRolesToInvitations,
-} from "../hooks/projectInvitations";
+  revokeProjectInvitations,
+} from "../data/projectInvitations";
 import {
   markAllMentionsRead,
   markMentionRead,
   subscribeToUserMentions,
-} from "../hooks/taskMentions";
+} from "../data/taskMentions";
 import type {
   MentionCandidate,
   ProjectInvitationItem,
@@ -104,7 +104,6 @@ import {
 
 import TaskListView, {
   TaskItem,
-  TaskThemeColors,
   showTaskMessage,
   formatDateToDDMMYYYY,
 } from "../views/TaskListView";
@@ -121,7 +120,9 @@ import {
   buildOnDevicePriorityInsights,
   buildTaskFingerprint,
   rankTasksWithAI,
-} from "../hooks/taskIntelligence";
+} from "../engines/taskIntelligence";
+import { useTaskThemeColors } from "../hooks/taskTheme";
+import { auth, db } from "../../../config/firebase";
 
 export type { TaskItem };
 
@@ -211,7 +212,6 @@ export default function TaskList({
   const { isMobile, isDesktop, insets } = useResponsiveLayout();
   const keyboardInset = useMobileKeyboardInset();
   const isWideViewport = !isMobile;
-  const db = getFirestore();
   const storage = getStorage();
   const { isDesktopShell, setTasksBridge } = useDesktopShell();
 
@@ -325,7 +325,7 @@ export default function TaskList({
   const projectSettingsRef = useRef<ProjectSettingsState>(
     DEFAULT_PROJECT_SETTINGS
   );
-  const prevAuthUidRef = useRef<string>(getAuth().currentUser?.uid ?? "");
+  const prevAuthUidRef = useRef<string>(auth.currentUser?.uid ?? "");
   const reconciledOwnedProjectsUidRef = useRef<string>("");
   const [notificationPermission, setNotificationPermission] =
     useState<TaskNotificationPermissionStatus>(
@@ -342,7 +342,7 @@ export default function TaskList({
     null
   );
   const [currentUserUid, setCurrentUserUid] = useState<string>(
-    () => getAuth().currentUser?.uid ?? ""
+    () => auth.currentUser?.uid ?? ""
   );
   const [sharedOwnerState, setSharedOwnerState] = useState<{
     key: string;
@@ -355,24 +355,13 @@ export default function TaskList({
   const boardControlsTriggerRef = useRef<(() => void) | null>(null);
   const calendarTodayTriggerRef = useRef<(() => void) | null>(null);
 
-  const themeColors = useMemo<TaskThemeColors>(
-    () => ({
-      isDarkmode,
-      pageBackground: isDarkmode ? "#171719" : "#F7F7F8",
-      cardSurface: isDarkmode ? "#202124" : "#FFFFFF",
-      subtleSurface: isDarkmode ? "#292A2E" : "#F1F2F4",
-      borderColor: isDarkmode ? "#383A40" : "#E2E4E8",
-      fieldText: isDarkmode ? "#F7F7F8" : "#202124",
-      mutedText: isDarkmode ? "#BABDC3" : "#656970",
-    }),
-    [isDarkmode]
-  );
+  const themeColors = useTaskThemeColors();
 
   const fetchTasks = useCallback(
     async (explicitUser?: { uid: string; email?: string | null }) => {
       try {
         setLoading(true);
-        const currentUser = getAuth().currentUser;
+        const currentUser = auth.currentUser;
         const activeUid = explicitUser?.uid ?? currentUser?.uid;
         const activeEmail = explicitUser?.email ?? currentUser?.email;
 
@@ -397,7 +386,7 @@ export default function TaskList({
         setLoading(false);
       }
     },
-    [db]
+    []
   );
 
   const applyProjectSettingsData = useCallback(
@@ -454,7 +443,7 @@ export default function TaskList({
         ...prev,
         ...payload,
       }));
-      const uid = getAuth().currentUser?.uid;
+      const uid = auth.currentUser?.uid;
       if (uid) {
         void setDoc(doc(db, "TaskProject", uid), payload, {
           merge: true,
@@ -463,7 +452,7 @@ export default function TaskList({
         });
       }
     },
-    [db]
+    []
   );
 
   const pendingInvitations = useMemo(
@@ -564,7 +553,7 @@ export default function TaskList({
     return () => {
       unsub();
     };
-  }, [activeSharedInvitation, db, sharedOwnerKey]);
+  }, [activeSharedInvitation, sharedOwnerKey]);
 
   const activeProjectOwnerInfo = useMemo<ProjectOwnerInfo | undefined>(() => {
     if (!activeSharedInvitation) return undefined;
@@ -580,7 +569,7 @@ export default function TaskList({
 
   const activeProjectPermissions = useMemo(() => {
     if (navSection === "project_detail" && activeSharedInvitation) {
-      const currentEmail = normalizeEmail(getAuth().currentUser?.email);
+      const currentEmail = normalizeEmail(auth.currentUser?.email);
       const liveMember = sharedOwnerSettings?.members?.find(
         (m) =>
           (m.uid && m.uid === currentUserUid) ||
@@ -601,7 +590,7 @@ export default function TaskList({
 
   const resolveLivePermissionsForTask = useCallback(
     (task: TaskItem) => {
-      const uid = currentUserUid || getAuth().currentUser?.uid;
+      const uid = currentUserUid || auth.currentUser?.uid;
       if (activeSharedInvitation) {
         const taskOwner = task.projectOwnerId || task.CreatedUser?.CreatedUserId;
         const taskProjId = resolveTaskProjectId(task, PRIMARY_PROJECT_ID);
@@ -609,7 +598,7 @@ export default function TaskList({
           taskOwner === activeSharedInvitation.ownerUid &&
           taskProjId === activeSharedInvitation.projectId
         ) {
-          const currentEmail = normalizeEmail(getAuth().currentUser?.email);
+          const currentEmail = normalizeEmail(auth.currentUser?.email);
           const liveMember = sharedOwnerSettings?.members?.find(
             (m) =>
               (m.uid && m.uid === uid) ||
@@ -698,13 +687,13 @@ export default function TaskList({
       ]);
     }
     return collectProjectMemberEmails(
-      getAuth().currentUser?.email,
+      auth.currentUser?.email,
       activeProjectSettings.members
     );
   }, [activeProjectSettings.members, activeSharedInvitation]);
 
   const createProjectContext = useMemo(() => {
-    const currentUser = getAuth().currentUser;
+    const currentUser = auth.currentUser;
     if (navSection === "project_detail") {
       return {
         projectId: activeSharedInvitation
@@ -735,7 +724,7 @@ export default function TaskList({
   const resolveProjectMeta = useCallback(
     (projectId?: string, ownerUid?: string) => {
       const normalizedId = (projectId ?? "").trim() || PRIMARY_PROJECT_ID;
-      const uid = currentUserUid || getAuth().currentUser?.uid || "";
+      const uid = currentUserUid || auth.currentUser?.uid || "";
       const isOtherOwner = Boolean(ownerUid && uid && ownerUid !== uid);
 
       const matched = isOtherOwner
@@ -776,7 +765,7 @@ export default function TaskList({
   );
 
   const myCreatedTasks = useMemo(() => {
-    const uid = currentUserUid || getAuth().currentUser?.uid || "";
+    const uid = currentUserUid || auth.currentUser?.uid || "";
     if (!uid) return [];
     return taskArray.filter((t) => t.CreatedUser?.CreatedUserId === uid);
   }, [currentUserUid, taskArray]);
@@ -794,7 +783,7 @@ export default function TaskList({
         );
       });
     }
-    const uid = currentUserUid || getAuth().currentUser?.uid || "";
+    const uid = currentUserUid || auth.currentUser?.uid || "";
     return taskArray.filter((t) => {
       const matchesProject =
         resolveTaskProjectId(t, PRIMARY_PROJECT_ID) === activeProjectId;
@@ -821,7 +810,7 @@ export default function TaskList({
         );
         return;
       }
-      const currentUser = getAuth().currentUser;
+      const currentUser = auth.currentUser;
       const syncMembersIfNeeded = (
         projectId: string,
         nextMembers?: ProjectSettingsState["members"]
@@ -914,7 +903,6 @@ export default function TaskList({
       activeProjectId,
       activeProjectPermissions.canManageProject,
       activeSharedInvitation,
-      db,
       saveProjectSettings,
       taskArray,
     ]
@@ -1045,7 +1033,7 @@ export default function TaskList({
         );
       }
     },
-    [db, mentionNotifications, pruneReadInboxIds, readInboxIds, saveProjectSettings]
+    [mentionNotifications, pruneReadInboxIds, readInboxIds, saveProjectSettings]
   );
 
   const notificationsEnabled = Boolean(projectSettings.notificationsEnabled);
@@ -1055,17 +1043,24 @@ export default function TaskList({
     [inboxClearedBeforeMs, readInboxIds, taskArray]
   );
 
+  // Hide mentions whose task was deleted or is no longer accessible (kept while tasks load).
+  const visibleMentionNotifications = useMemo(() => {
+    if (loading) return mentionNotifications;
+    const taskKeys = new Set(taskArray.map((t) => t.key));
+    return mentionNotifications.filter((m) => taskKeys.has(m.taskKey));
+  }, [loading, mentionNotifications, taskArray]);
+
   const inboxAlertCount =
     inboxNotifications.length +
     pendingInvitations.length +
-    mentionNotifications.length;
+    visibleMentionNotifications.length;
 
   const handleRespondInvitation = useCallback(
     async (
       invite: ProjectInvitationItem,
       decision: "accepted" | "declined"
     ) => {
-      const currentUid = getAuth().currentUser?.uid;
+      const currentUid = auth.currentUser?.uid;
       if (!currentUid || respondingInviteId) return;
       setRespondingInviteId(invite.id);
       try {
@@ -1106,7 +1101,7 @@ export default function TaskList({
         setRespondingInviteId(null);
       }
     },
-    [db, fetchTasks, respondingInviteId]
+    [fetchTasks, respondingInviteId]
   );
 
   useEffect(() => {
@@ -1175,7 +1170,7 @@ export default function TaskList({
       mentionUnsub = subscribeToUserMentions(db, uid, setMentionNotifications);
     };
 
-    const authUnsub = onAuthStateChanged(getAuth(), (user) => {
+    const authUnsub = onAuthStateChanged(auth, (user) => {
       const nextUid = user?.uid ?? "";
       setCurrentUserUid(nextUid);
       if (prevAuthUidRef.current !== nextUid) {
@@ -1201,7 +1196,7 @@ export default function TaskList({
       detachAllListeners();
       authUnsub();
     };
-  }, [applyProjectSettingsData, db]);
+  }, [applyProjectSettingsData]);
 
   const deleteAttachmentFromStorage = useCallback(
     async (attachmentURL?: string) => {
@@ -1243,7 +1238,7 @@ export default function TaskList({
         );
       }
     },
-    [db, deleteAttachmentFromStorage]
+    [deleteAttachmentFromStorage]
   );
 
   const confirmDelete = useCallback(
@@ -1283,6 +1278,90 @@ export default function TaskList({
     },
     [deleteRow, resolveLivePermissionsForTask, taskArray]
   );
+
+  // Deletes an owned project: revokes its invitations first (so it can't be restored),
+  // then deletes its tasks, then removes it from extraProjects.
+  const deleteProject = useCallback(
+    async (projectId: string) => {
+      const uid = auth.currentUser?.uid;
+      if (!uid) return;
+      const projectTasks = taskArray.filter(
+        (t) => resolveTaskProjectId(t, PRIMARY_PROJECT_ID) === projectId
+      );
+      try {
+        await revokeProjectInvitations(db, uid, projectId);
+        await Promise.all(
+          projectTasks.map(async (t) => {
+            await deleteDoc(doc(db, "Task", t.key));
+            const urls = new Set<string>(
+              [
+                t.attachmentURL,
+                ...(t.attachments ?? []).map((a) => a.url),
+              ].filter((u): u is string => Boolean(u))
+            );
+            await Promise.all(
+              Array.from(urls).map((u) => deleteAttachmentFromStorage(u))
+            );
+            void cancelTaskReminder(t.key);
+          })
+        );
+        const deletedKeys = new Set(projectTasks.map((t) => t.key));
+        setTaskArray((prev) => prev.filter((t) => !deletedKeys.has(t.key)));
+        saveProjectSettings({
+          extraProjects: (projectSettingsRef.current.extraProjects ?? []).filter(
+            (ep) => ep.id !== projectId
+          ),
+        });
+        navHistoryRef.current = navHistoryRef.current.filter(
+          (entry) => entry.activeProjectId !== projectId
+        );
+        setRightPane(null);
+        setActiveProjectId(PRIMARY_PROJECT_ID);
+        setNavSection("home");
+        showTaskMessage("Success", "Project deleted.");
+      } catch (error) {
+        showTaskMessage(
+          "Delete failed",
+          error instanceof Error
+            ? error.message
+            : "Couldn't delete project. Please try again."
+        );
+      }
+    },
+    [deleteAttachmentFromStorage, saveProjectSettings, taskArray]
+  );
+
+  const confirmDeleteProject = useCallback(() => {
+    const project = (projectSettingsRef.current.extraProjects ?? []).find(
+      (ep) => ep.id === activeProjectId
+    );
+    if (!project || !activeProjectPermissions.canManageProject) return;
+    const taskCount = taskArray.filter(
+      (t) => resolveTaskProjectId(t, PRIMARY_PROJECT_ID) === project.id
+    ).length;
+    const message = `Delete "${project.name}" and its ${taskCount} task${
+      taskCount === 1 ? "" : "s"
+    }? Members will lose access. This can't be undone.`;
+    if (Platform.OS === "web") {
+      if (window.confirm(message)) {
+        void deleteProject(project.id);
+      }
+    } else {
+      Alert.alert("Delete project", message, [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: () => void deleteProject(project.id),
+        },
+      ]);
+    }
+  }, [
+    activeProjectId,
+    activeProjectPermissions.canManageProject,
+    deleteProject,
+    taskArray,
+  ]);
 
   const updateTaskStatusQuick = useCallback(
     async (item: TaskItem, nextStatus: string) => {
@@ -1355,7 +1434,6 @@ export default function TaskList({
       }
     },
     [
-      db,
       fetchTasks,
       notificationsEnabled,
       resolveLivePermissionsForTask,
@@ -1389,7 +1467,7 @@ export default function TaskList({
         void fetchTasks();
       }
     },
-    [db, fetchTasks, resolveLivePermissionsForTask, taskArray]
+    [fetchTasks, resolveLivePermissionsForTask, taskArray]
   );
 
   const createBoardTaskInline = useCallback(
@@ -1419,7 +1497,6 @@ export default function TaskList({
         return false;
       }
 
-      const auth = getAuth();
       const currentUser = auth.currentUser;
       if (!currentUser) {
         showTaskMessage("Authentication", "Please log in to add a task.");
@@ -1463,7 +1540,10 @@ export default function TaskList({
 
         const docRef = await addDoc(collection(db, "Task"), newTaskPayload);
         const createdTask: TaskItem = { key: docRef.id, ...newTaskPayload };
-        setTaskArray((prev) => [createdTask, ...prev]);
+        setTaskArray((prev) => [
+          createdTask,
+          ...prev.filter((t) => t.key !== createdTask.key),
+        ]);
         if (notificationsEnabled) {
           void scheduleTaskReminder(createdTask);
         }
@@ -1481,7 +1561,6 @@ export default function TaskList({
       activeProjectPermissions.canEditTasks,
       activeProjectPermissions.role,
       createProjectContext,
-      db,
       navSection,
       notificationsEnabled,
     ]
@@ -1637,7 +1716,10 @@ export default function TaskList({
 
   const handleTaskCreatedInPane = useCallback(
     (newTask: TaskItem) => {
-      setTaskArray((prev) => [newTask, ...prev]);
+      setTaskArray((prev) => [
+        newTask,
+        ...prev.filter((t) => t.key !== newTask.key),
+      ]);
       setRightPane(null);
       setIsPaneFullScreen(false);
       setDraftAddTask(null);
@@ -1713,7 +1795,7 @@ export default function TaskList({
       subtitle: `${inv.ownerName} (${inv.ownerEmail}) invited you as ${inv.role}. Tap to respond in Inbox.`,
       invitationId: inv.id,
     }));
-    const mentionAlerts = mentionNotifications.map((m) => ({
+    const mentionAlerts = visibleMentionNotifications.map((m) => ({
       id: `mnt-${m.id}`,
       kind: "mention" as const,
       title: `${m.senderName} mentioned you in ${m.taskTitle}`,
@@ -1730,10 +1812,10 @@ export default function TaskList({
     void notifyNewInboxItems(combined, notifiedInboxIdsRef.current);
   }, [
     inboxNotifications,
-    mentionNotifications,
     notificationPermission,
     notificationsEnabled,
     pendingInvitations,
+    visibleMentionNotifications,
   ]);
 
   // Reconcile scheduled local task reminders whenever tasks or setting change
@@ -1768,7 +1850,7 @@ export default function TaskList({
       setNavSection("inbox");
       return true;
     },
-    [db, handleMarkInboxRead, openDetailPane, taskArray]
+    [handleMarkInboxRead, openDetailPane, taskArray]
   );
 
   const handleOpenMention = useCallback(
@@ -1800,7 +1882,7 @@ export default function TaskList({
         `Could not open "${mention.taskTitle}". It may have been deleted.`
       );
     },
-    [db, openDetailPane, taskArray]
+    [openDetailPane, taskArray]
   );
 
   useTaskNotificationResponses((payload) => {
@@ -2030,7 +2112,7 @@ export default function TaskList({
         email: activeProjectOwnerInfo.email,
       });
     } else {
-      const cu = getAuth().currentUser;
+      const cu = auth.currentUser;
       if (cu?.uid) {
         list.push({
           uid: cu.uid,
@@ -2159,7 +2241,7 @@ export default function TaskList({
         showTaskMessage("Validation", "Please provide a task title.");
         return false;
       }
-      const currentUser = getAuth().currentUser;
+      const currentUser = auth.currentUser;
       if (!currentUser) {
         showTaskMessage("Authentication", "Please log in to add a task.");
         return false;
@@ -2205,7 +2287,10 @@ export default function TaskList({
 
         const docRef = await addDoc(collection(db, "Task"), newTaskPayload);
         const createdTask: TaskItem = { key: docRef.id, ...newTaskPayload };
-        setTaskArray((prev) => [createdTask, ...prev]);
+        setTaskArray((prev) => [
+          createdTask,
+          ...prev.filter((t) => t.key !== createdTask.key),
+        ]);
         if (notificationsEnabled) {
           void scheduleTaskReminder(createdTask);
         }
@@ -2219,7 +2304,7 @@ export default function TaskList({
         return false;
       }
     },
-    [createProjectContext, db, notificationsEnabled]
+    [createProjectContext, notificationsEnabled]
   );
 
   const handleOpenAICaptureInForm = useCallback(
@@ -2450,7 +2535,7 @@ export default function TaskList({
                 onDeclineInvitation={(inv) =>
                   void handleRespondInvitation(inv, "declined")
                 }
-                mentionNotifications={mentionNotifications}
+                mentionNotifications={visibleMentionNotifications}
                 onOpenMention={(mention) => void handleOpenMention(mention)}
                 notificationsEnabled={notificationsEnabled}
                 notificationPermission={notificationPermission}
@@ -2504,6 +2589,13 @@ export default function TaskList({
                       onSelectViewMode={handleSelectViewMode}
                       onUpdateSettings={handleUpdateActiveProjectSettings}
                       onNavigateAdd={() => openAddPane()}
+                      onDeleteProject={
+                        activeExtraProject &&
+                        !activeSharedInvitation &&
+                        activeProjectPermissions.canManageProject
+                          ? confirmDeleteProject
+                          : undefined
+                      }
                     />
                   )
                 ) : null}

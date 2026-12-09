@@ -21,7 +21,7 @@ import {
   estimateSmartDurationMinutes,
   findRecommendedFreeSlots,
   hasConfiguredGeminiKey,
-} from "../hooks/taskIntelligence";
+} from "../engines/taskIntelligence";
 
 export type TaskSmartScheduleSheetProps = {
   visible: boolean;

@@ -11,11 +11,12 @@ import {
   type ViewStyle,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { getAuth, signOut } from "firebase/auth";
+import { signOut } from "firebase/auth";
 import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "../theme/appTheme";
 import { useAppPreferences } from "../provider/AppPreferencesProvider";
+import { auth } from "../config/firebase";
 
 /**
  * Consistent top-right "•••" menu (same look as the Task module's options sheet).
@@ -35,7 +36,7 @@ export type MoreMenuItem = {
 /** Sign out with a confirmation (same flow as the Account screen). */
 export function confirmSignOut(tr: (text: string) => string) {
   const performSignOut = () => {
-    void signOut(getAuth()).catch((err) => {
+    void signOut(auth).catch((err) => {
       console.error("Sign out error:", err);
     });
   };

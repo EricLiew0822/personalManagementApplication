@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Modal,
   Platform,
   Pressable,
@@ -14,9 +15,7 @@ import { MainStackParamList } from "../../../types/navigation";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useTheme } from "react-native-rapi-ui";
 import { Ionicons } from "@expo/vector-icons";
-import { getAuth } from "firebase/auth";
 import {
-  getFirestore,
   getDocs,
   collection,
   query,
@@ -28,8 +27,8 @@ import { useDesktopShell } from "../../../components/DesktopShell";
 import { useAppPreferences } from "../../../provider/AppPreferencesProvider";
 import { useResponsiveLayout } from "../hooks/responsiveLayout";
 import { AnimatedStaggerItem } from "../hooks/taskAnimations";
-import { TaskThemeColors } from "../types/taskTypes";
-import { showMessage } from "../../utils/showMessage";
+import { useTaskThemeColors } from "../hooks/taskTheme";
+import { auth, db } from "../../../config/firebase";
 
 type TaskCategory = {
   key: string;
@@ -155,6 +154,14 @@ function formatUpdatedLabel(timestamp?: number, isDefault?: boolean): string {
   return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
 }
 
+function showMessage(title: string, message: string) {
+  if (Platform.OS === "web") {
+    alert(`${title}: ${message}`);
+  } else {
+    Alert.alert(title, message);
+  }
+}
+
 export default function TaskCategoryList({
   navigation,
 }: NativeStackScreenProps<MainStackParamList, "TaskCategoryList">) {
@@ -162,8 +169,6 @@ export default function TaskCategoryList({
   const { tr } = useAppPreferences();
   const { isDesktopShell } = useDesktopShell();
   const { isMobile, insets, mobileNavClearance } = useResponsiveLayout();
-  const auth = getAuth();
-  const db = getFirestore();
 
   const [loading, setLoading] = useState<boolean>(true);
   const [categoryArray, setCategoryArray] =
@@ -177,18 +182,7 @@ export default function TaskCategoryList({
   const [deleting, setDeleting] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
-  const themeColors = useMemo<TaskThemeColors>(
-    () => ({
-      isDarkmode: Boolean(isDarkmode),
-      pageBackground: isDarkmode ? "#171719" : "#F7F7F8",
-      cardSurface: isDarkmode ? "#202124" : "#FFFFFF",
-      subtleSurface: isDarkmode ? "#292A2E" : "#F1F2F4",
-      borderColor: isDarkmode ? "#383A40" : "#E2E4E8",
-      fieldText: isDarkmode ? "#F7F7F8" : "#202124",
-      mutedText: isDarkmode ? "#BABDC3" : "#656970",
-    }),
-    [isDarkmode]
-  );
+  const themeColors = useTaskThemeColors();
 
   const {
     pageBackground,
@@ -248,7 +242,7 @@ export default function TaskCategoryList({
     } finally {
       setLoading(false);
     }
-  }, [auth, db]);
+  }, []);
 
   useEffect(() => {
     const initialTimer = setTimeout(() => {
@@ -290,7 +284,7 @@ export default function TaskCategoryList({
         setDeleting(false);
       }
     },
-    [db]
+    []
   );
 
   const requestDelete = useCallback((category: TaskCategory) => {

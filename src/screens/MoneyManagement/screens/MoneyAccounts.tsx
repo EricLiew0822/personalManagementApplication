@@ -5,7 +5,7 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Text } from "react-native-rapi-ui";
 import { Ionicons } from "@expo/vector-icons";
 import { MoneyParamList } from "../types/moneyNavigation";
-import { useMoney } from "../hooks/MoneyProvider";
+import { useMoney } from "../data/MoneyProvider";
 import {
   Button,
   Badge,
@@ -19,8 +19,8 @@ import {
   styles as ui,
   useMoneyColors,
 } from "../components/MoneyUI";
-import { accountTypeIcon, confirmAction, formatSen, errorText } from "../hooks/moneyShared";
-import { deleteAccount } from "../hooks/moneyData";
+import { accountTypeIcon, confirmAction, formatSen, errorText } from "../data/moneyShared";
+import { deleteAccount } from "../data/moneyData";
 
 export default function MoneyAccounts({
   navigation,

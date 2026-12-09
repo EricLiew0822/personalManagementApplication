@@ -6,7 +6,7 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Text } from "react-native-rapi-ui";
 import { Ionicons } from "@expo/vector-icons";
 import { MoneyParamList } from "../types/moneyNavigation";
-import { useMoney } from "../hooks/MoneyProvider";
+import { useMoney } from "../data/MoneyProvider";
 import {
   Button,
   Badge,
@@ -29,8 +29,8 @@ import {
   errorText,
   formatSen,
   longDate,
-} from "../hooks/moneyShared";
-import { deleteDebt, toDebtInput } from "../hooks/moneyData";
+} from "../data/moneyShared";
+import { deleteDebt, toDebtInput } from "../data/moneyData";
 import { minimumDoesNotReduce, minPayment, payoffWithMinimum } from "../engines/debt";
 
 export function describeMinimum(d: Debt): string {

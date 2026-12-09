@@ -7,7 +7,7 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Text } from "react-native-rapi-ui";
 import { LineChart } from "react-native-chart-kit";
 import { MoneyParamList } from "../types/moneyNavigation";
-import { useMoney } from "../hooks/MoneyProvider";
+import { useMoney } from "../data/MoneyProvider";
 import {
   Button,
   Banner,
@@ -21,7 +21,7 @@ import {
   styles as ui,
   useMoneyColors,
 } from "../components/MoneyUI";
-import { WEEKDAYS, formatSen, longDate, parseDate, shortDate } from "../hooks/moneyShared";
+import { WEEKDAYS, formatSen, longDate, parseDate, shortDate } from "../data/moneyShared";
 import AdviceBox from "../components/MoneyAdviceBox";
 import { explainWithAI } from "../engines/ai";
 import {

@@ -14,10 +14,8 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { getAuth } from "firebase/auth";
 import {
   doc,
-  getFirestore,
   onSnapshot,
   setDoc,
 } from "firebase/firestore";
@@ -34,12 +32,12 @@ import {
   UNIT_OPTIONS,
   useAppPreferences,
 } from "../provider/AppPreferencesProvider";
-import { useHealth } from "./HealthFitness/hooks/HealthProvider";
+import { useHealth } from "./HealthFitness/data/HealthProvider";
 import {
   parseTime,
   remindersSupported,
   scheduleDailyReminder,
-} from "./HealthFitness/hooks/healthReminders";
+} from "./HealthFitness/data/healthReminders";
 import {
   cancelAllTaskReminders,
   getScheduledTaskReminderCount,
@@ -51,6 +49,7 @@ import {
 } from "./TaskManagement/hooks/taskNotifications";
 import { MainStackParamList } from "../types/navigation";
 import { radii, spacing, useAppTheme } from "../theme/appTheme";
+import { auth, db } from "../config/firebase";
 
 type ActiveModal =
   | "notifications"
@@ -96,8 +95,6 @@ export default function Settings({
   const { data: healthData, store: healthStore } = useHealth();
   const { tasksBridge } = useDesktopShell();
 
-  const auth = getAuth();
-  const db = getFirestore();
   const uid = auth.currentUser?.uid ?? "";
 
   const [activeModal, setActiveModal] = useState<ActiveModal>(directOpen ?? null);
@@ -168,7 +165,7 @@ export default function Settings({
       }
     );
     return unsub;
-  }, [db, uid]);
+  }, [uid]);
 
   const effectiveTaskPrefsLoaded = !uid || taskPrefsLoaded;
   const effectiveTaskNotifEnabled = uid ? taskNotifEnabled : false;

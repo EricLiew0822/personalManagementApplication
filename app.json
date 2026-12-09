@@ -4,6 +4,12 @@
     "slug": "personaltaskmanagement",
     "owner": "myminiprojectlsys-team",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d598a024-4a43-41b1-b0fd-255408757b15"
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "automatic",

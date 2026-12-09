@@ -12,7 +12,7 @@ import {
   MoneyAccount,
   MoneyTransaction,
   monthKey,
-} from "../hooks/moneyShared";
+} from "../data/moneyShared";
 
 export const marketValueSen = (h: Pick<Holding, "quantity" | "currentPrice">) =>
   Math.round(h.quantity * h.currentPrice * 100);

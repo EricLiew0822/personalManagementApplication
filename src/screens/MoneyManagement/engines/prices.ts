@@ -7,14 +7,14 @@
 //         (free /v1/goldprice is the latest COMEX futures close, usually within 1% of spot; /v1/goldspot is paid)
 // On failure or rate limit: keep the old price; the screen shows the last update time
 import { writeBatch } from "firebase/firestore";
-import { db } from "../hooks/moneyHost";
+import { db } from "../data/moneyHost";
 import {
   API_NINJAS_KEY,
   COINGECKO_DEMO_KEY,
   EODHD_API_KEY,
-} from "../hooks/moneyApiKeys";
-import { Holding, dateFromMs, todayStr } from "../hooks/moneyShared";
-import { commitBatch, moneyDoc } from "../hooks/moneyData";
+} from "../data/moneyApiKeys";
+import { Holding, dateFromMs, todayStr } from "../data/moneyShared";
+import { commitBatch, moneyDoc } from "../data/moneyData";
 
 export const TROY_OUNCE_GRAMS = 31.1035;
 const CRYPTO_REFRESH_MS = 15 * 60 * 1000;

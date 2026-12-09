@@ -12,9 +12,8 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { AuthStackParamList } from "../../types/navigation";
-import { getAuth, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import {
-  getFirestore,
   doc,
   getDoc,
   setDoc,
@@ -40,6 +39,7 @@ import {
   BiometricDeviceSupport,
 } from "./biometricAuth";
 import { useAppTheme } from "../../theme/appTheme";
+import { auth, db } from "../../config/firebase";
 
 export default function Login({
   navigation,
@@ -48,8 +48,6 @@ export default function Login({
   const { colors, toggleTheme } = useAppTheme();
   const { width } = useWindowDimensions();
   const wide = width >= 820;
-  const auth = getAuth();
-  const db = getFirestore();
   const isMobileNative = isMobileBiometricPlatform();
   const [email, setEmail] = useState<string>("");
   const [password, setPassword] = useState<string>("");
