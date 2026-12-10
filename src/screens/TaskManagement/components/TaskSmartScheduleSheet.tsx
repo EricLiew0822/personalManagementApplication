@@ -23,6 +23,11 @@ import {
   hasConfiguredGeminiKey,
 } from "../engines/taskIntelligence";
 
+// Text still grows with the phone's font size, but only up to a size the layout can hold
+const MAX_FONT_SCALE = 1.3;
+// Below this width the "AI re-rank" button shows its icon only
+const COMPACT_HEADER_WIDTH = 380;
+
 export type TaskSmartScheduleSheetProps = {
   visible: boolean;
   taskArray: TaskItem[];
@@ -55,7 +60,8 @@ export default function TaskSmartScheduleSheet({
   onApplyFreeSlot,
   onOpenDetail,
 }: TaskSmartScheduleSheetProps) {
-  const { isMobile, insets } = useResponsiveLayout();
+  const { isMobile, insets, width } = useResponsiveLayout();
+  const compactHeader = width < COMPACT_HEADER_WIDTH;
   const {
     isDarkmode,
     cardSurface,
@@ -160,7 +166,7 @@ export default function TaskSmartScheduleSheet({
         >
           {/* Header */}
           <View style={[styles.headerRow, { borderBottomColor: borderColor }]}>
-            <View style={{ flex: 1, marginRight: 10 }}>
+            <View style={styles.headerTextCol}>
               <View style={styles.titleLine}>
                 <Ionicons
                   name="sparkles"
@@ -169,7 +175,9 @@ export default function TaskSmartScheduleSheet({
                   style={{ marginRight: 6 }}
                 />
                 <NativeText
-                  style={{ color: fieldText, fontSize: 16, fontWeight: "700" }}
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  numberOfLines={2}
+                  style={[styles.titleText, { color: fieldText }]}
                 >
                   Smart Priority &amp; Free Slots
                 </NativeText>
@@ -197,6 +205,7 @@ export default function TaskSmartScheduleSheet({
                     style={{ marginRight: 4 }}
                   />
                   <NativeText
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
                     style={{
                       color:
                         intelligenceSource === "ai" ? "#E75246" : mutedText,
@@ -215,8 +224,10 @@ export default function TaskSmartScheduleSheet({
             <Pressable
               onPress={onRunAIRank}
               disabled={isRankingAI}
+              accessibilityLabel="AI re-rank"
               style={[
                 styles.aiRankBtn,
+                compactHeader && styles.aiRankBtnCompact,
                 {
                   backgroundColor: isDarkmode
                     ? "rgba(231, 82, 70, 0.22)"
@@ -230,21 +241,25 @@ export default function TaskSmartScheduleSheet({
                 <ActivityIndicator
                   size="small"
                   color="#E75246"
-                  style={{ marginRight: 6 }}
+                  style={compactHeader ? undefined : { marginRight: 6 }}
                 />
               ) : (
                 <Ionicons
                   name="sparkles-outline"
-                  size={14}
+                  size={compactHeader ? 16 : 14}
                   color="#E75246"
-                  style={{ marginRight: 5 }}
+                  style={compactHeader ? undefined : { marginRight: 5 }}
                 />
               )}
-              <NativeText
-                style={{ color: "#E75246", fontSize: 12.5, fontWeight: "700" }}
-              >
-                {isRankingAI ? "Ranking..." : "AI re-rank"}
-              </NativeText>
+              {compactHeader ? null : (
+                <NativeText
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  numberOfLines={1}
+                  style={{ color: "#E75246", fontSize: 12.5, fontWeight: "700" }}
+                >
+                  {isRankingAI ? "Ranking..." : "AI re-rank"}
+                </NativeText>
+              )}
             </Pressable>
 
             <Pressable
@@ -274,6 +289,7 @@ export default function TaskSmartScheduleSheet({
                 style={{ marginRight: 6, marginTop: 1 }}
               />
               <NativeText
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
                 style={{
                   color: mutedText,
                   fontSize: 11.5,
@@ -306,6 +322,7 @@ export default function TaskSmartScheduleSheet({
                 style={{ marginRight: 6 }}
               />
               <NativeText
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
                 style={{
                   color: isDarkmode ? "#6EE7B7" : "#047857",
                   fontSize: 12,
@@ -332,11 +349,13 @@ export default function TaskSmartScheduleSheet({
                   style={{ marginBottom: 8 }}
                 />
                 <NativeText
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
                   style={{ color: fieldText, fontSize: 14, fontWeight: "700" }}
                 >
                   All tasks completed
                 </NativeText>
                 <NativeText
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
                   style={{
                     color: mutedText,
                     fontSize: 12.5,
@@ -352,10 +371,16 @@ export default function TaskSmartScheduleSheet({
               <>
                 {/* 1. Ranked Priority Queue */}
                 <NativeText
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
                   style={[styles.sectionHeading, { color: mutedText }]}
                 >
-                  PRIORITY QUEUE ({rankedPendingTasks.length} ACTIVE) — TAP TO
-                  FIND FREE SLOTS
+                  PRIORITY QUEUE · {rankedPendingTasks.length} ACTIVE
+                </NativeText>
+                <NativeText
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  style={[styles.sectionHint, { color: mutedText }]}
+                >
+                  Tap a task to see free slots
                 </NativeText>
 
                 <View style={styles.queueList}>
@@ -389,6 +414,7 @@ export default function TaskSmartScheduleSheet({
                       >
                         <View style={styles.queueCardTop}>
                           <NativeText
+                            maxFontSizeMultiplier={MAX_FONT_SCALE}
                             style={{
                               color: mutedText,
                               fontSize: 11.5,
@@ -399,6 +425,7 @@ export default function TaskSmartScheduleSheet({
                             #{idx + 1}
                           </NativeText>
                           <NativeText
+                            maxFontSizeMultiplier={MAX_FONT_SCALE}
                             numberOfLines={1}
                             style={{
                               color: fieldText,
@@ -413,10 +440,12 @@ export default function TaskSmartScheduleSheet({
                           <View
                             style={[
                               styles.scorePill,
+                              styles.noShrink,
                               { backgroundColor: meta.bg },
                             ]}
                           >
                             <NativeText
+                              maxFontSizeMultiplier={MAX_FONT_SCALE}
                               style={{
                                 color: meta.text,
                                 fontSize: 11,
@@ -430,23 +459,23 @@ export default function TaskSmartScheduleSheet({
 
                         <View style={styles.queueCardBottom}>
                           <NativeText
+                            maxFontSizeMultiplier={MAX_FONT_SCALE}
                             numberOfLines={1}
-                            style={{
-                              color: mutedText,
-                              fontSize: 11.5,
-                              flex: 1,
-                              marginRight: 8,
-                            }}
+                            style={[
+                              styles.shrinkText,
+                              { color: mutedText, fontSize: 11.5, marginRight: 8 },
+                            ]}
                           >
                             {insight?.reason ||
                               `${task.priority || "Low"} priority · ~${durationMins}m`}
                           </NativeText>
                           <NativeText
-                            style={{
-                              color: mutedText,
-                              fontSize: 11,
-                              fontWeight: "600",
-                            }}
+                            maxFontSizeMultiplier={MAX_FONT_SCALE}
+                            numberOfLines={1}
+                            style={[
+                              styles.noShrink,
+                              { color: mutedText, fontSize: 11, fontWeight: "600" },
+                            ]}
                           >
                             {durationMins}m
                             {task.dueDate ? ` · ${task.dueDate}` : ""}
@@ -466,13 +495,15 @@ export default function TaskSmartScheduleSheet({
                     ]}
                   >
                     <View style={styles.slotsHeaderRow}>
-                      <View style={{ flex: 1 }}>
+                      <View style={styles.shrinkCol}>
                         <NativeText
+                          maxFontSizeMultiplier={MAX_FONT_SCALE}
                           style={[styles.sectionHeading, { color: mutedText }]}
                         >
                           RECOMMENDED FREE SLOTS
                         </NativeText>
                         <NativeText
+                          maxFontSizeMultiplier={MAX_FONT_SCALE}
                           numberOfLines={1}
                           style={{
                             color: fieldText,
@@ -491,10 +522,12 @@ export default function TaskSmartScheduleSheet({
                         }}
                         style={[
                           styles.openDetailBtn,
+                          styles.noShrink,
                           { borderColor, backgroundColor: subtleSurface },
                         ]}
                       >
                         <NativeText
+                          maxFontSizeMultiplier={MAX_FONT_SCALE}
                           style={{
                             color: fieldText,
                             fontSize: 11.5,
@@ -508,6 +541,7 @@ export default function TaskSmartScheduleSheet({
 
                     {recommendedSlots.length === 0 ? (
                       <NativeText
+                        maxFontSizeMultiplier={MAX_FONT_SCALE}
                         style={{
                           color: mutedText,
                           fontSize: 12.5,
@@ -540,20 +574,22 @@ export default function TaskSmartScheduleSheet({
                                 },
                               ]}
                             >
-                              <View style={{ flex: 1, marginRight: 10 }}>
+                              <View style={styles.slotTextCol}>
                                 <View style={styles.slotTopRow}>
                                   <NativeText
-                                    style={{
-                                      color: fieldText,
-                                      fontSize: 13,
-                                      fontWeight: "700",
-                                    }}
+                                    maxFontSizeMultiplier={MAX_FONT_SCALE}
+                                    numberOfLines={1}
+                                    style={[
+                                      styles.shrinkText,
+                                      { color: fieldText, fontSize: 13, fontWeight: "700" },
+                                    ]}
                                   >
                                     {slot.dayLabel}
                                   </NativeText>
                                   {index === 0 ? (
-                                    <View style={styles.bestFitPill}>
+                                    <View style={[styles.bestFitPill, styles.noShrink]}>
                                       <NativeText
+                                        maxFontSizeMultiplier={MAX_FONT_SCALE}
                                         style={{
                                           color: "#E75246",
                                           fontSize: 10,
@@ -567,6 +603,7 @@ export default function TaskSmartScheduleSheet({
                                 </View>
 
                                 <NativeText
+                                  maxFontSizeMultiplier={MAX_FONT_SCALE}
                                   style={{
                                     color: "#E75246",
                                     fontSize: 12.5,
@@ -579,6 +616,7 @@ export default function TaskSmartScheduleSheet({
                                 </NativeText>
 
                                 <NativeText
+                                  maxFontSizeMultiplier={MAX_FONT_SCALE}
                                   style={{
                                     color: mutedText,
                                     fontSize: 11.5,
@@ -614,10 +652,12 @@ export default function TaskSmartScheduleSheet({
                                 }
                                 style={[
                                   styles.applySlotBtn,
+                                  styles.noShrink,
                                   { opacity: isApplying ? 0.65 : 1 },
                                 ]}
                               >
                                 <NativeText
+                                  maxFontSizeMultiplier={MAX_FONT_SCALE}
                                   style={{
                                     color: "#FFFFFF",
                                     fontSize: 12,
@@ -679,9 +719,19 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderBottomWidth: 1,
   },
+  headerTextCol: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: 10,
+  },
   titleLine: {
     flexDirection: "row",
     alignItems: "center",
+  },
+  titleText: {
+    flexShrink: 1,
+    fontSize: 16,
+    fontWeight: "700",
   },
   engineBadgeRow: {
     flexDirection: "row",
@@ -696,6 +746,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   aiRankBtn: {
+    flexShrink: 0,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 10,
@@ -704,7 +755,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginRight: 8,
   },
+  aiRankBtnCompact: {
+    width: 34,
+    height: 34,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    justifyContent: "center",
+  },
   closeBtn: {
+    flexShrink: 0,
     width: 30,
     height: 30,
     borderRadius: 15,
@@ -741,6 +800,30 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 0.6,
     marginBottom: 8,
+  },
+  sectionHint: {
+    fontSize: 11.5,
+    marginTop: -4,
+    marginBottom: 10,
+  },
+  // Row helpers: text that may give up space, and items that must stay whole
+  shrinkText: {
+    flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  shrinkCol: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: 10,
+  },
+  noShrink: {
+    flexShrink: 0,
+  },
+  slotTextCol: {
+    flex: 1,
+    minWidth: 0,
+    marginRight: 10,
   },
   queueList: {
     gap: 8,
