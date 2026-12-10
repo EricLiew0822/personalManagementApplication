@@ -32,6 +32,7 @@ import {
   LANGUAGE_OPTIONS,
   UNIT_OPTIONS,
   useAppPreferences,
+  type AppThemeMode,
 } from "../provider/AppPreferencesProvider";
 import { useHealth } from "./HealthFitness/data/HealthProvider";
 import {
@@ -56,11 +57,18 @@ type ActiveModal =
   | "notifications"
   | "taskReminders"
   | "healthReminders"
+  | "colorMode"
   | "language"
   | "currency"
   | "units"
   | "switching" // brief gap between two popups (iOS can't open one while another closes)
   | null;
+
+const COLOR_MODE_OPTIONS: { mode: AppThemeMode; label: string; detail: string }[] = [
+  { mode: "system", label: "Automatic", detail: "Follow your device setting" },
+  { mode: "light", label: "Light", detail: "Always use the light theme" },
+  { mode: "dark", label: "Dark", detail: "Always use the dark theme" },
+];
 
 const HEALTH_TIME_PRESETS = ["08:00", "12:30", "18:00", "21:00"];
 
@@ -82,6 +90,8 @@ export default function Settings({
     locale,
     currency,
     currencyOption,
+    themeMode,
+    setThemeMode,
     units,
     unitOption,
     setLanguage,
@@ -1197,6 +1207,33 @@ export default function Settings({
               {tr("Open health goals")}
             </Text>
           </Pressable>
+        </View>
+      </SettingsModal>
+
+      {/* Color Mode Picker Modal */}
+      <SettingsModal
+        visible={activeModal === "colorMode"}
+        title={tr("Color mode")}
+        subtitle={tr("Choose how the app looks.")}
+        onClose={() => setActiveModal(null)}
+      >
+        <View style={{ gap: 8 }}>
+          {COLOR_MODE_OPTIONS.map((opt) => (
+            <OptionRow
+              key={opt.mode}
+              title={tr(opt.label)}
+              subtitle={tr(opt.detail)}
+              selected={opt.mode === themeMode}
+              onPress={() => {
+                setThemeMode(opt.mode);
+                setActiveModal(null);
+                setBanner({
+                  tone: "success",
+                  text: `Color mode set to ${tr(opt.label)}.`,
+                });
+              }}
+            />
+          ))}
         </View>
       </SettingsModal>
     </Container>

@@ -3,7 +3,7 @@ import type { MoneyParamList } from "../screens/MoneyManagement";
 import type { HealthParamList } from "../screens/HealthFitness";
 
 // Which Settings popup to open directly (used by the mobile Account tab)
-export type SettingsSheetKey = "notifications" | "language" | "currency" | "units";
+export type SettingsSheetKey = "notifications" | "colorMode" | "language" | "currency" | "units";
 
 export type MainStackParamList = {
   MainTabs: undefined;

@@ -15,6 +15,7 @@ import { radii, spacing, useAppTheme } from "../theme/appTheme";
 import { useAppPreferences, type AppThemeMode } from "../provider/AppPreferencesProvider";
 import type { SettingsSheetKey } from "../types/navigation";
 import { auth } from "../config/firebase";
+import { useDesktopShell } from "../components/DesktopShell";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 type ProfileAction = "edit" | "qr" | "scan";
@@ -29,6 +30,7 @@ const APP_VERSION = "1.0.0";
 export default function Account({ navigation }: { navigation: any }) {
   const { colors } = useAppTheme();
   const { tr, languageOption, currency, unitOption, themeMode } = useAppPreferences();
+  const { isDesktopShell } = useDesktopShell();
   const [colorSheetOpen, setColorSheetOpen] = useState(false);
   const [user, setUser] = useState(() => readUser());
 
@@ -124,7 +126,8 @@ export default function Account({ navigation }: { navigation: any }) {
         icon="color-palette-outline"
         label={tr("Color mode")}
         value={tr(THEME_MODE_LABELS[themeMode])}
-        onPress={() => setColorSheetOpen(true)}
+        // Desktop: centered dialog like the other settings; phones: bottom sheet
+        onPress={() => (isDesktopShell ? openSetting("colorMode") : setColorSheetOpen(true))}
       />
       <Row
         icon="language-outline"
