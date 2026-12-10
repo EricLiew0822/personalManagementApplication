@@ -716,6 +716,11 @@ export default function DesktopAppShell({
         inboxAlertCount={tasksBridge?.inboxAlertCount ?? 0}
         chrome={chrome}
         onOpenModule={wrappedOpenModule}
+        onOpenTaskInbox={() => {
+          // Pick the Inbox section first, then show the Tasks workspace
+          tasksBridge?.onSelectSection("inbox");
+          wrappedOpenModule("tasks");
+        }}
         onOpenHealthTab={wrappedOpenHealthTab}
         onNavigate={wrappedNavigate}
       />
@@ -1553,6 +1558,7 @@ function HomeDrawerContent({
   inboxAlertCount,
   chrome,
   onOpenModule,
+  onOpenTaskInbox,
   onOpenHealthTab,
   onNavigate,
 }: {
@@ -1560,6 +1566,7 @@ function HomeDrawerContent({
   inboxAlertCount: number;
   chrome: ShellChromePalette;
   onOpenModule: (mod: DesktopModuleKey) => void;
+  onOpenTaskInbox: () => void;
   onOpenHealthTab: (
     tab:
       | "HealthToday"
@@ -1588,7 +1595,7 @@ function HomeDrawerContent({
         label="Task Inbox"
         badge={inboxAlertCount > 0 ? String(inboxAlertCount) : undefined}
         chrome={chrome}
-        onPress={() => onOpenModule("tasks")}
+        onPress={onOpenTaskInbox}
       />
       <DrawerNavItem
         icon="sparkles-outline"
