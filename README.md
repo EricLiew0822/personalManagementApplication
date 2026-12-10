@@ -54,6 +54,8 @@ flowchart TD
         Notifications[notifications]
         Config[config]
         Types[types]
+        Hooks["hooks<br/>useLatestRef"]
+        SharedUtils["utils<br/>showMessage · text"]
     end
 
     App --> Nav --> Screens --> Shared
@@ -73,6 +75,8 @@ src/provider         Auth and app preferences
 src/theme, src/i18n  Colours and translations
 src/notifications    Shared notification helper
 src/config           Firebase and Gemini setup
+src/hooks            Shared React hooks (useLatestRef: latest value for handlers/listeners)
+src/utils            Shared helpers: showMessage (cross-platform popup), text (escapeHtml, initialsFromName)
 ```
 
-In each module, `data/` holds Firestore and storage access, `engines/` holds pure logic, and `hooks/` holds React hooks only. Money and Health load data through a provider in `data/`; Tasks screens call the `data/` helpers directly.
+In each module, `data/` holds Firestore and storage access, `engines/` holds pure logic, and `hooks/` holds React hooks only. Code used by more than one module goes in `src/hooks` or `src/utils` instead of being copied (`src/screens/utils` holds only the shared Loading screen). Money and Health load data through a provider in `data/`; Tasks screens call the `data/` helpers directly.
