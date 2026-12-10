@@ -3,15 +3,7 @@ import * as Print from "expo-print";
 import { isAvailableAsync, shareAsync } from "expo-sharing";
 import { TaskItem } from "../types/taskTypes";
 import { parseDDMMYYYYToDate } from "../views/TaskListView";
-
-export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+import { escapeHtml } from "../../../utils/text";
 
 function formatPercent(part: number, whole: number): number {
   if (whole <= 0) return 0;
@@ -46,7 +38,7 @@ function normalizeCategoryLabel(raw?: string): string {
   return trimmed;
 }
 
-function buildNiceAxisTicks(maxVal: number): {
+export function buildNiceAxisTicks(maxVal: number): {
   niceMax: number;
   ticks: number[];
 } {
@@ -61,7 +53,7 @@ function buildNiceAxisTicks(maxVal: number): {
   };
 }
 
-function polarToCartesian(
+export function polarToCartesian(
   cx: number,
   cy: number,
   radius: number,
@@ -74,7 +66,7 @@ function polarToCartesian(
   };
 }
 
-function describeDonutArcPath(
+export function describeDonutArcPath(
   cx: number,
   cy: number,
   radius: number,
@@ -891,5 +883,3 @@ export async function shareDashboardPdf(taskArray: TaskItem[]): Promise<void> {
 
   await Print.printAsync({ html });
 }
-
-export const printDashboardPdf = shareDashboardPdf;

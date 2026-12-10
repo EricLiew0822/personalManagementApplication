@@ -31,6 +31,7 @@ import {
   parseDueDateTimestamp,
 } from "./TaskListView";
 import { auth } from "../../../config/firebase";
+import { initialsFromName } from "../../../utils/text";
 
 const DEFAULT_BOARD_SECTIONS = [
   { label: "To do", statusValue: "To Do" },
@@ -258,13 +259,7 @@ export function mapEffortLabelToMinutes(effortLabel: string): number {
 }
 
 export function getUserInitials(name?: string): string {
-  const trimmed = (name ?? "").trim();
-  if (!trimmed) return "";
-  const parts = trimmed.split(/\s+/);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  }
-  return trimmed.slice(0, 2).toUpperCase();
+  return initialsFromName(name);
 }
 
 function formatAsanaCardDate(dueDateStr?: string): {
@@ -2160,7 +2155,7 @@ function DraggableAsanaCard({
   canEditTasks = true,
   priorityScore,
 }: DraggableCardProps) {
-  const pan = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
+  const [pan] = useState(() => new Animated.ValueXY({ x: 0, y: 0 }));
   const hasOpenPopover = activePopover?.targetKey === item.key;
 
   // Mobile / Expo Go Touch Drag via Capture-Phase PanResponder (disabled on narrow phones so horizontal column swipe never conflicts)

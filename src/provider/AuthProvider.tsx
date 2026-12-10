@@ -27,28 +27,23 @@ const AuthProvider = (props: Props) => {
   const [displayName, setDisplayName] = useState<string>("");
 
   useEffect(() => {
-    checkLogin();
-  }, []);
-
-  function checkLogin() {
-    onAuthStateChanged(auth, function (u) {
+    // Returns the unsubscribe function so the listener is removed on unmount
+    return onAuthStateChanged(auth, (u) => {
       if (u) {
         setUser(true);
         setEmail(u.email ?? "");
         setDisplayName(u.displayName ?? "");
-        // getUserData();
       } else {
         setUser(false);
         setEmail("");
         setDisplayName("");
-        // setUserData(null);
       }
     });
-  }
+  }, []);
 
   /**
-   * Update displayName on the Firebase user AND sync local context.
-   * Call this right after createUserWithEmailAndPassword in the Register flow.
+   * Sync the local displayName after the caller has already called
+   * updateProfile() on the Firebase user (Register / Profile flows).
    */
   const refreshDisplayName = async (name: string) => {
     setDisplayName(name);

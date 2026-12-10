@@ -27,6 +27,7 @@ import type {
   ProjectSettingsState,
 } from "../types/taskTypes";
 import { auth, db } from "../../../config/firebase";
+import { initialsFromName } from "../../../utils/text";
 
 export type {
   ProjectAccessScope,
@@ -83,19 +84,8 @@ type AnchorRect = {
 };
 
 export function getUserInitials(name?: string | null, email?: string | null) {
-  const cleanName = (name ?? "").trim();
-  if (cleanName) {
-    const parts = cleanName.split(/\s+/).filter(Boolean);
-    if (parts.length >= 2) {
-      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-    }
-    return cleanName.slice(0, 2).toUpperCase();
-  }
   const cleanEmail = (email ?? "").trim();
-  if (cleanEmail) {
-    return cleanEmail.slice(0, 2).toUpperCase();
-  }
-  return "ME";
+  return initialsFromName(name, cleanEmail ? cleanEmail.slice(0, 2).toUpperCase() : "ME");
 }
 
 function getCurrentUserIdentity() {

@@ -1,5 +1,5 @@
 // Money settings: safety level, daily spending estimate, AI consent, today's AI usage
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Platform, Switch, View } from "react-native";
 import * as Device from "expo-device";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -11,12 +11,8 @@ import { errorText, formatSen, parseSen, senToInput } from "../data/moneyShared"
 import { saveSettings } from "../data/moneyData";
 import { AI_DAILY_LIMIT, aiRequestsLeft } from "../engines/ai";
 import { runBenchmark } from "../engines/benchmark";
-import {
-  API_NINJAS_KEY,
-  COINGECKO_DEMO_KEY,
-  EODHD_API_KEY,
-  GEMINI_MODEL,
-} from "../data/moneyApiKeys";
+import { API_NINJAS_KEY, COINGECKO_DEMO_KEY, EODHD_API_KEY } from "../data/moneyApiKeys";
+import { getPrimaryGeminiModel } from "../../../config/gemini";
 
 export default function MoneyPreferences ({
   navigation,
@@ -42,11 +38,13 @@ export default function MoneyPreferences ({
     }, 50);
   };
 
-  // Sync the inputs once settings load from Firestore
-  useEffect(() => {
+  // Sync the inputs when settings load / change in Firestore (adjusted during render, not in an effect)
+  const [syncedFrom, setSyncedFrom] = useState({ safety: s.safetyLevelSen, estimate: s.dailyEstimateSen });
+  if (syncedFrom.safety !== s.safetyLevelSen || syncedFrom.estimate !== s.dailyEstimateSen) {
+    setSyncedFrom({ safety: s.safetyLevelSen, estimate: s.dailyEstimateSen });
     setSafety(senToInput(s.safetyLevelSen));
     setEstimate(senToInput(s.dailyEstimateSen));
-  }, [s.safetyLevelSen, s.dailyEstimateSen]);
+  }
 
   const save = async () => {
     const safetyLevelSen = parseSen(safety);
@@ -127,7 +125,7 @@ export default function MoneyPreferences ({
           label="AI requests left today"
           value={`${aiRequestsLeft(s)} of ${AI_DAILY_LIMIT}`}
         />
-        <InfoRow label="Model" value={GEMINI_MODEL} />
+        <InfoRow label="Model" value={getPrimaryGeminiModel()} />
       </Card>
 
       <SectionTitle>Price sources</SectionTitle>
@@ -142,7 +140,7 @@ export default function MoneyPreferences ({
         <InfoRow label="Gold (API Ninjas)" value={API_NINJAS_KEY ? "Key set" : "No key – manual price"} />
         <InfoRow label="Crypto (CoinGecko)" value={COINGECKO_DEMO_KEY ? "Demo key set" : "Public endpoint"} />
         <InfoRow label="USD → MYR (Frankfurter)" value="No key needed" />
-        <Muted style={{ marginTop: 6 }}>Keys are set in MoneyManagement/moneyApiKeys.ts.</Muted>
+        <Muted style={{ marginTop: 6 }}>Keys are set in .env (CoinGecko demo key: moneyApiKeys.ts).</Muted>
       </Card>
 
       <SectionTitle>Performance test</SectionTitle>

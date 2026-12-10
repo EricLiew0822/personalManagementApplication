@@ -358,6 +358,8 @@ export function AppPreferencesProvider({
   // A manual light/dark switch elsewhere (e.g. Settings toggle) leaves Automatic
   useEffect(() => {
     if (themeMode === "system" && Boolean(isDarkmode) !== systemDark) {
+      // Syncing from an external store (rapi-ui's theme), which is what effects are for
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setThemeModeState(isDarkmode ? "dark" : "light");
     }
     // Only react to theme changes, not to entering "system" mode

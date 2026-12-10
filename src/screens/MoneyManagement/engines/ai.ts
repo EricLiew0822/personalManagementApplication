@@ -9,8 +9,7 @@
 import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
-import { callGeminiContent } from "../../../config/gemini";
-import { GEMINI_MODELS, getMoneyGeminiApiKey } from "../data/moneyApiKeys";
+import { callGeminiContent, hasGeminiApiKey } from "../../../config/gemini";
 import {
   MoneySettings,
   expenseCategoryNames,
@@ -43,8 +42,7 @@ function toGeminiParts(request: GenerateRequest) {
 }
 
 async function generateWithFallback(json: boolean, request: GenerateRequest) {
-  const apiKey = getMoneyGeminiApiKey();
-  if (!apiKey) {
+  if (!hasGeminiApiKey()) {
     throw new Error(
       "Missing EXPO_PUBLIC_GEMINI_API_KEY in .env for Money Management AI."
     );
@@ -52,8 +50,6 @@ async function generateWithFallback(json: boolean, request: GenerateRequest) {
   const result = await callGeminiContent({
     contents: [{ role: "user", parts: toGeminiParts(request) }],
     generationConfig: json ? { responseMimeType: "application/json" } : {},
-    apiKeyOverride: apiKey,
-    modelsOverride: GEMINI_MODELS,
   });
   return {
     response: {
@@ -68,7 +64,7 @@ export function aiRequestsLeft(settings: MoneySettings): number {
 }
 
 // If quota remains, increment the count and return true; otherwise send nothing and leave the count unchanged
-async function useQuota(uid: string, settings: MoneySettings): Promise<boolean> {
+async function consumeQuota(uid: string, settings: MoneySettings): Promise<boolean> {
   const today = todayStr();
   const used = settings.aiUsage.date === today ? settings.aiUsage.count : 0;
   if (used >= AI_DAILY_LIMIT) return false;
@@ -178,7 +174,7 @@ export async function scanReceipt(
   settings: MoneySettings,
   base64Jpeg: string,
 ): Promise<ScanResult> {
-  if (!(await useQuota(uid, settings))) {
+  if (!(await consumeQuota(uid, settings))) {
     return { ok: false, reason: "Daily AI limit reached. Please enter the receipt manually." };
   }
   const prompt = `You read Malaysian shop receipts. Reply with JSON only, in this shape:
@@ -235,7 +231,7 @@ export async function suggestCategory(
   const local = keywordCategory(trimmed);
   if (local) return { category: local, source: "keyword" };
 
-  if (!(await useQuota(uid, settings))) return null;
+  if (!(await consumeQuota(uid, settings))) return null;
   try {
     const result = await generateWithFallback(
       true,
@@ -408,7 +404,7 @@ export async function explainWithAI(
   const cached = await readCache(cacheKey);
   if (cached) return { text: cached, source: "ai" };
 
-  if (!(await useQuota(uid, settings))) {
+  if (!(await consumeQuota(uid, settings))) {
     return { text: template, source: "template", reason: "Daily AI limit reached" };
   }
 

@@ -3,7 +3,6 @@ import {
   Platform,
   KeyboardAvoidingView,
   ScrollView,
-  Alert,
   StyleSheet,
   View,
 } from "react-native";
@@ -27,14 +26,7 @@ import {
   getDocs,
 } from "firebase/firestore";
 import { auth, db } from "../../../config/firebase";
-
-function showMessage(title: string, message: string) {
-  if (Platform.OS === "web") {
-    alert(`${title}: ${message}`);
-  } else {
-    Alert.alert(title, message);
-  }
-}
+import { showMessage } from "../../../utils/showMessage";
 
 export default function TaskCategoryAdd({
   navigation,

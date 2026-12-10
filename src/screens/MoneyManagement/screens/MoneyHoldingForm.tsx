@@ -200,7 +200,7 @@ export default function MoneyHoldingForm ({
         onChange={setAccountId}
       />
       <Muted style={{ marginTop: 6 }}>
-        Linking creates an "Invest (buy)" transaction and reduces the account balance, so it
+        Linking creates an &ldquo;Invest (buy)&rdquo; transaction and reduces the account balance, so it
         appears in your monthly spent / saved / invested breakdown.
       </Muted>
 

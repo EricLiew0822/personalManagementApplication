@@ -2,7 +2,7 @@
 // Enter a monthly budget (M) and compare avalanche (highest rate first) with snowball (smallest balance first):
 // payoff date, total interest, payoff month per debt; what-if shows how much sooner extra payments finish
 // "Apply plan" creates a monthly bill (ending at payoff) that appears in the cash-flow forecast
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Text } from "react-native-rapi-ui";
@@ -55,25 +55,22 @@ export default function MoneyDebtPlanner({
 }: NativeStackScreenProps<MoneyParamList, "MoneyDebtPlanner">) {
   const money = useMoney();
   const c = useMoneyColors();
-  const debts = money.debts.filter((d) => d.balanceSen > 0);
-  const inputs = useMemo(() => debts.map(toDebtInput), [money.debts]);
+  const debts = useMemo(() => money.debts.filter((d) => d.balanceSen > 0), [money.debts]);
+  const inputs = useMemo(() => debts.map(toDebtInput), [debts]);
   const minTotal = totalMinimumSen(inputs);
 
-  const [budget, setBudget] = useState(
-    money.plan ? senToInput(money.plan.monthlyBudgetSen) : minTotal > 0 ? senToInput(minTotal) : "",
-  );
+  // null = not edited yet: default to the saved plan, else the minimum total (also once debts load)
+  const [budgetInput, setBudget] = useState<string | null>(null);
+  const budget =
+    budgetInput ??
+    (money.plan ? senToInput(money.plan.monthlyBudgetSen) : minTotal > 0 ? senToInput(minTotal) : "");
   const [extra, setExtra] = useState("50.00");
   const [strategy, setStrategy] = useState<Strategy>(money.plan?.strategy ?? "avalanche");
-  const [accountId, setAccountId] = useState(money.plan?.accountId ?? money.accounts[0]?.key ?? "");
+  const [pickedAccountId, setAccountId] = useState("");
+  const accountId = pickedAccountId || money.plan?.accountId || money.accounts[0]?.key || "";
   const [dayOfMonth, setDayOfMonth] = useState(String(money.plan?.dayOfMonth ?? 1));
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (!accountId && money.accounts[0]) setAccountId(money.accounts[0].key);
-  }, [money.accounts]);
-  useEffect(() => {
-    if (!budget && minTotal > 0) setBudget(senToInput(minTotal));
-  }, [minTotal]);
 
   const budgetSen = parseSen(budget);
   const extraSen = parseSen(extra || "0") ?? 0;

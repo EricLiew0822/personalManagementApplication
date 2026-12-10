@@ -1,6 +1,5 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
-  Alert,
   Image,
   Platform,
   Pressable,
@@ -53,16 +52,9 @@ import { AuthContext } from "../provider/AuthProvider";
 import { useAppPreferences } from "../provider/AppPreferencesProvider";
 import { useAppTheme } from "../theme/appTheme";
 import { auth, db } from "../config/firebase";
+import { showMessage } from "../utils/showMessage";
 
 type Gender = "Male" | "Female" | "";
-
-function showMessage(title: string, message: string) {
-  if (Platform.OS === "web") {
-    alert(`${title}: ${message}`);
-  } else {
-    Alert.alert(title, message);
-  }
-}
 
 function validPhotoURL(value: unknown): string {
   return typeof value === "string" && /^https?:\/\//i.test(value.trim())

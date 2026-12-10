@@ -28,6 +28,7 @@ import {
   useDesktopShell,
 } from "./DesktopShellContext";
 import { auth as firebaseAuth } from "../../config/firebase";
+import { initialsFromName } from "../../utils/text";
 
 interface ShellChromePalette {
   bg: string;
@@ -120,12 +121,7 @@ interface QuickCommandItem {
 }
 
 function getInitials(displayName: string, email: string): string {
-  const source = (displayName || email.split("@")[0] || "U").trim();
-  const parts = source.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  }
-  return source.slice(0, 2).toUpperCase();
+  return initialsFromName(displayName || email.split("@")[0], "U");
 }
 
 export default function DesktopAppShell({

@@ -13,7 +13,6 @@ import type { TaskAddPrefill } from "../types/taskTypes";
 import {
   TaskItem,
   TaskThemeColors,
-  DAILY_FREE_CAPACITY_MINS,
   MONTH_SHORT_NAMES,
   MONTH_FULL_NAMES,
   formatDateToDDMMYYYY,
@@ -30,6 +29,7 @@ import {
   PriorityInsight,
   compareTasksByPriorityScore,
 } from "../engines/taskIntelligence";
+import { initialsFromName } from "../../../utils/text";
 
 type TimelineDayCol = {
   dateObj: Date;
@@ -41,44 +41,6 @@ type TimelineDayCol = {
   isToday: boolean;
   startOfDayMs: number;
 };
-
-// Assignment 2 Formula: Dynamic Multi-Variable Priority Score S_i(t)
-export function computePriorityScore(task: TaskItem): number {
-  const now = Date.now();
-  const dueTs = parseDueDateTimestamp(task.dueDate);
-  const estMins =
-    task.estimatedMinutes && task.estimatedMinutes > 0
-      ? task.estimatedMinutes
-      : 60;
-  const slackHours = Math.max(
-    0,
-    (dueTs - now - estMins * 60000) / (1000 * 60 * 60)
-  );
-
-  const urgencyTerm = Math.exp(-0.03 * slackHours);
-  const durationRatio = Math.min(1, estMins / DAILY_FREE_CAPACITY_MINS);
-  const progressRatio = Math.min(
-    1,
-    Math.max(0, (task.progressPercent ?? 0) / 100)
-  );
-  const workloadTerm = 1 - progressRatio;
-  const priorityWeight =
-    task.priority === "Urgent"
-      ? 1.0
-      : task.priority === "High"
-      ? 0.75
-      : task.priority === "Medium"
-      ? 0.5
-      : 0.25;
-
-  const score =
-    0.35 * urgencyTerm +
-    0.2 * durationRatio +
-    0.2 * workloadTerm +
-    0.25 * priorityWeight;
-
-  return Math.min(0.99, Math.max(0.05, Number(score.toFixed(2))));
-}
 
 function buildTimelineDays(
   centerDate: Date,
@@ -143,13 +105,7 @@ function buildTimelineDays(
 }
 
 function getUserInitials(name?: string): string {
-  const trimmed = (name ?? "").trim();
-  if (!trimmed) return "SL";
-  const parts = trimmed.split(/\s+/);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  }
-  return trimmed.slice(0, 2).toUpperCase();
+  return initialsFromName(name, "SL");
 }
 
 function getAsanaBarColor(priority?: string, status?: string): string {

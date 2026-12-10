@@ -26,13 +26,18 @@ import {
   showTaskMessage,
 } from "./TaskListView";
 import { useResponsiveLayout } from "../hooks/responsiveLayout";
-import { shareDashboardPdf } from "../engines/dashboardPrint";
 import {
   DashboardForecastResult,
   buildTaskFingerprint,
   analyzeDashboardBottlenecksOnDevice,
   forecastDashboardBottlenecksWithAI,
 } from "../engines/taskIntelligence";
+import {
+  buildNiceAxisTicks,
+  describeDonutArcPath,
+  polarToCartesian,
+  shareDashboardPdf,
+} from "../engines/dashboardPrint";
 
 export type TaskDashboardViewProps = {
   taskArray: TaskItem[];
@@ -59,32 +64,6 @@ type AnchorRect = {
 
 type ExtraWidgetKey = "priority" | "category";
 
-function polarToCartesian(
-  cx: number,
-  cy: number,
-  radius: number,
-  angleInDegrees: number
-) {
-  const angleInRadians = ((angleInDegrees - 90) * Math.PI) / 180.0;
-  return {
-    x: cx + radius * Math.cos(angleInRadians),
-    y: cy + radius * Math.sin(angleInRadians),
-  };
-}
-
-function describeDonutArcPath(
-  cx: number,
-  cy: number,
-  radius: number,
-  startAngle: number,
-  endAngle: number
-): string {
-  const start = polarToCartesian(cx, cy, radius, endAngle);
-  const end = polarToCartesian(cx, cy, radius, startAngle);
-  const largeArcFlag = endAngle - startAngle <= 180 ? "0" : "1";
-  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${radius} ${radius} 0 ${largeArcFlag} 0 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
-}
-
 function getArcMidpoint(
   cx: number,
   cy: number,
@@ -94,21 +73,6 @@ function getArcMidpoint(
 ) {
   const midAngle = (startAngle + endAngle) / 2;
   return polarToCartesian(cx, cy, radius, midAngle);
-}
-
-function buildNiceAxisTicks(maxVal: number): {
-  niceMax: number;
-  ticks: number[];
-} {
-  if (maxVal <= 4) return { niceMax: 4, ticks: [4, 2, 0] };
-  if (maxVal <= 6) return { niceMax: 6, ticks: [6, 4, 2, 0] };
-  if (maxVal <= 10) return { niceMax: 10, ticks: [10, 5, 0] };
-  const step = Math.ceil(maxVal / 4 / 2) * 2;
-  const niceMax = step * 4;
-  return {
-    niceMax,
-    ticks: [niceMax, step * 3, step * 2, step, 0],
-  };
 }
 
 function formatPct(part: number, whole: number): number {

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   Platform,
   Pressable,
@@ -29,6 +28,7 @@ import { useResponsiveLayout } from "../hooks/responsiveLayout";
 import { AnimatedStaggerItem } from "../hooks/taskAnimations";
 import { useTaskThemeColors } from "../hooks/taskTheme";
 import { auth, db } from "../../../config/firebase";
+import { showMessage } from "../../../utils/showMessage";
 
 type TaskCategory = {
   key: string;
@@ -152,14 +152,6 @@ function formatUpdatedLabel(timestamp?: number, isDefault?: boolean): string {
     "Dec",
   ];
   return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear()}`;
-}
-
-function showMessage(title: string, message: string) {
-  if (Platform.OS === "web") {
-    alert(`${title}: ${message}`);
-  } else {
-    Alert.alert(title, message);
-  }
 }
 
 export default function TaskCategoryList({

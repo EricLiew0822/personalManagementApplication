@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useLatestRef } from "../hooks/useLatestRef";
 import { Ionicons } from "@expo/vector-icons";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import {
@@ -101,8 +102,7 @@ export default function Settings({
 
   // In direct mode, leave once no popup is showing (closed here, or on return
   // from a screen opened from a popup, e.g. Money preferences)
-  const activeModalRef = useRef<ActiveModal>(activeModal);
-  activeModalRef.current = activeModal;
+  const activeModalRef = useLatestRef<ActiveModal>(activeModal);
   useEffect(() => {
     if (!directOpen) return;
     const leaveIfIdle = () => {
@@ -112,7 +112,7 @@ export default function Settings({
     };
     leaveIfIdle();
     return navigation.addListener("focus", leaveIfIdle);
-  }, [activeModal, directOpen, navigation]);
+  }, [activeModal, activeModalRef, directOpen, navigation]);
   const [hoveredRow, setHoveredRow] = useState<string | null>(null);
   const [banner, setBanner] = useState<{
     tone: "success" | "info" | "warning";

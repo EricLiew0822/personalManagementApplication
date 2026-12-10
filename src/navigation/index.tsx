@@ -41,9 +41,9 @@ export default function Navigation() {
       onStateChange={syncRouteName}
     >
       {/* null = still checking the session */}
-      {user == null && <Loading />}
-      {user == false && <Auth />}
-      {user == true && (
+      {user === null && <Loading />}
+      {user === false && <Auth />}
+      {user === true && (
         <Main currentRouteName={currentRouteName} navigateTo={navigateTo} />
       )}
     </NavigationContainer>

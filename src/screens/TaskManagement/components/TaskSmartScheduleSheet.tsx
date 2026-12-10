@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Modal,
   View,
@@ -76,27 +76,23 @@ export default function TaskSmartScheduleSheet({
     );
   }, [taskArray, priorityScoreMap]);
 
-  useEffect(() => {
-    if (!visible) return;
-    setAppliedBanner(null);
-    if (
-      initialTaskKey &&
-      rankedPendingTasks.some((t) => t.key === initialTaskKey)
-    ) {
-      setSelectedTaskKey(initialTaskKey);
-    } else if (rankedPendingTasks.length > 0) {
-      setSelectedTaskKey((prev) =>
-        prev && rankedPendingTasks.some((t) => t.key === prev)
-          ? prev
-          : rankedPendingTasks[0].key
-      );
-    } else {
-      setSelectedTaskKey(null);
+  // On open (or a new initial task): clear the banner and preselect initialTaskKey
+  const openKey = visible ? `open:${initialTaskKey ?? ""}` : "closed";
+  const [lastOpenKey, setLastOpenKey] = useState(openKey);
+  if (openKey !== lastOpenKey) {
+    setLastOpenKey(openKey);
+    if (visible) {
+      setAppliedBanner(null);
+      if (initialTaskKey) setSelectedTaskKey(initialTaskKey);
     }
-  }, [visible, initialTaskKey, rankedPendingTasks]);
+  }
 
+  // Selection always points at a pending task: fall back to the top-ranked one
   const selectedTask = useMemo(
-    () => rankedPendingTasks.find((t) => t.key === selectedTaskKey) ?? null,
+    () =>
+      rankedPendingTasks.find((t) => t.key === selectedTaskKey) ??
+      rankedPendingTasks[0] ??
+      null,
     [rankedPendingTasks, selectedTaskKey]
   );
 
@@ -373,7 +369,7 @@ export default function TaskSmartScheduleSheet({
                     const durationMins =
                       insight?.suggestedMinutes ??
                       estimateSmartDurationMinutes(task, taskArray);
-                    const isSelected = task.key === selectedTaskKey;
+                    const isSelected = task.key === selectedTask?.key;
 
                     return (
                       <Pressable

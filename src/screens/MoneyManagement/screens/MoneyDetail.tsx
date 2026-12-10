@@ -72,7 +72,7 @@ export default function MoneyDetail({
       (error) => console.error("Error loading transaction:", error),
     );
     return unsubscribe;
-  }, [uid, transactionId]);
+  }, [uid, transactionId, navigation]);
 
   // Comments live in this record's Comments array;
   // the onSnapshot above already watches this doc, so comments update live

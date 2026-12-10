@@ -232,7 +232,7 @@ export default function MoneyRecurringForm ({
         <Button text={saving ? "Saving..." : "Save"} onPress={save} disabled={saving} />
       </View>
       <Text size="sm" style={{ marginTop: 10, opacity: 0.6 }}>
-        When it is due, use "Mark as paid" so the payment is recorded once and not counted in
+        When it is due, use &ldquo;Mark as paid&rdquo; so the payment is recorded once and not counted in
         your average daily spending.
       </Text>
     </MoneyScreen>

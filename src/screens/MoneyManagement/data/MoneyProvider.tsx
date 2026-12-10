@@ -12,6 +12,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { useLatestRef } from "../../../hooks/useLatestRef";
 import { onSnapshot } from "firebase/firestore";
 import { notifyNow } from "../../../notifications/appNotifications";
 import { User } from "firebase/auth";
@@ -306,10 +307,13 @@ export function MoneyProvider({ children }: { children: React.ReactNode }) {
   }, [ready, forecast, settings.lastWarningKey, uid, accounts.length]);
 
   // ================= Monthly net-worth snapshot =================
+  // Latest figures, read without re-running the effect on every data change
+  const snapshotDataRef = useLatestRef({ records, worth });
   useEffect(() => {
     if (!ready) return;
     const previousMonth = addMonthsToKey(monthKey(today), -1);
     if (settings.lastSnapshotMonth === previousMonth) return;
+    const { records, worth } = snapshotDataRef.current;
     const hasData = accounts.length + holdings.length + debts.length > 0;
     if (!hasData) return;
     // First use: only record the month, don't write an inaccurate snapshot
@@ -330,7 +334,8 @@ export function MoneyProvider({ children }: { children: React.ReactNode }) {
       );
     }
     saveSettings(uid, { lastSnapshotMonth: previousMonth }).catch(() => {});
-  }, [ready, today, settings.lastSnapshotMonth, uid]);
+    // The .length deps retry once data arrives after `ready`
+  }, [ready, today, settings.lastSnapshotMonth, uid, accounts.length, holdings.length, debts.length, snapshotDataRef]);
 
   // ================= Monthly Dashboard records =================
   // Save after data is quiet for 1.5 s (one action fires several listeners), and only changed months
@@ -368,8 +373,7 @@ export function MoneyProvider({ children }: { children: React.ReactNode }) {
   }, [ready, uid, today, transactions, accounts, debts, worth, forecast, snapshots, records]);
 
   // ================= Investment prices =================
-  const holdingsRef = useRef(holdings);
-  holdingsRef.current = holdings;
+  const holdingsRef = useLatestRef(holdings);
 
   const refreshHoldingPrices = useCallback(
     async (force = false) => {
@@ -384,22 +388,26 @@ export function MoneyProvider({ children }: { children: React.ReactNode }) {
         setPriceRefreshing(false);
       }
     },
-    [uid],
+    [uid, holdingsRef],
   );
 
   const pricesRefreshedFor = useRef("");
   useEffect(() => {
     if (!ready || pricesRefreshedFor.current === uid) return;
     pricesRefreshedFor.current = uid;
+    // Starts an async fetch; its loading flag is the intended state update
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (holdings.length > 0) refreshHoldingPrices(false);
   }, [ready, uid, holdings.length, refreshHoldingPrices]);
 
   // ================= Due reminders =================
   // On app open: offer "Mark as paid" for due, unpaid bills / income (max 3 per open)
   const remindedFor = useRef("");
+  const reminderDataRef = useLatestRef({ recurring, plan, debts, today });
   useEffect(() => {
     if (!ready || !userData || remindedFor.current === uid) return;
     remindedFor.current = uid;
+    const { recurring, plan, debts, today } = reminderDataRef.current;
     const due = recurring.filter((r) => r.nextDueDate && r.nextDueDate <= today).slice(0, 3);
     (async () => {
       for (const item of due) {
@@ -419,7 +427,7 @@ export function MoneyProvider({ children }: { children: React.ReactNode }) {
         }
       }
     })();
-  }, [ready, uid, userData]);
+  }, [ready, uid, userData, reminderDataRef]);
 
   const accountName = useCallback(
     (id: string | null | undefined) =>

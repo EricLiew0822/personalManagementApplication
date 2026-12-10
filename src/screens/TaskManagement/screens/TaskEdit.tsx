@@ -12,7 +12,6 @@ import {
   Image,
   ScrollView,
   StyleSheet,
-  Alert,
   Pressable,
   Linking,
   useWindowDimensions,
@@ -66,6 +65,7 @@ import {
 import type { TaskComment } from "../types/taskTypes";
 import { useTaskThemeColors } from "../hooks/taskTheme";
 import { auth, db } from "../../../config/firebase";
+import { showMessage } from "../../../utils/showMessage";
 
 type EditableAttachment =
   | {
@@ -100,14 +100,6 @@ const STATUS_ITEMS: { label: string; value: string }[] = [
   { label: "In progress", value: "In Progress" },
   { label: "Done", value: "Completed" },
 ];
-
-function showMessage(title: string, message: string) {
-  if (Platform.OS === "web") {
-    alert(`${title}: ${message}`);
-  } else {
-    Alert.alert(title, message);
-  }
-}
 
 function inferEffortFromMinutes(mins?: number): string {
   if (!mins || mins <= 0) return "";

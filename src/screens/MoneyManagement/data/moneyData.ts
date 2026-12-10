@@ -640,10 +640,6 @@ export async function saveDebt(uid: string, id: string | null, data: DebtInputDa
   }
 }
 
-// Banks may compute interest slightly differently; users can set the balance from their statement
-export const correctDebtBalance = (uid: string, id: string, balanceSen: number) =>
-  updateDoc(moneyDoc(uid, "debts", id), { balanceSen });
-
 export const deleteDebt = (uid: string, id: string) =>
   updateDoc(moneyDoc(uid, "debts", id), { active: false });
 

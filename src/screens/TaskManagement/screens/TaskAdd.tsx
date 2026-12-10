@@ -12,7 +12,6 @@ import {
   Image,
   ScrollView,
   StyleSheet,
-  Alert,
   Pressable,
   Linking,
   PanResponder,
@@ -62,6 +61,7 @@ import type {
 } from "../types/taskTypes";
 import { useTaskThemeColors } from "../hooks/taskTheme";
 import { auth, db } from "../../../config/firebase";
+import { showMessage } from "../../../utils/showMessage";
 
 export type { TaskStep, TaskAttachment, TaskAddPrefill };
 
@@ -143,14 +143,6 @@ export type OpenPopoverType =
   | "effort"
   | "category"
   | "commentSort";
-
-function showMessage(title: string, message: string) {
-  if (Platform.OS === "web") {
-    alert(`${title}: ${message}`);
-  } else {
-    Alert.alert(title, message);
-  }
-}
 
 export function getStartOfDayMs(d: Date): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -1393,6 +1385,20 @@ export function AsanaDueDatePopover({
  * 3-Dots Subtask Grip Handle supporting Web mouse-drag reordering,
  * Mobile touch-swipe PanResponder reordering, AND click/tap quick-swap fallback.
  */
+/** Category name from the TaskCategoryList param (JSON or plain text); null for Inbox / empty. */
+function parseCategoryParam(raw: string | undefined): string | null {
+  if (!raw) return null;
+  let name = raw.trim();
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.categoryName !== "string") return null;
+    name = parsed.categoryName.trim();
+  } catch {
+    // plain text, not JSON
+  }
+  return name && name.toLowerCase() !== "inbox" && name !== "-" ? name : null;
+}
+
 export function SubtaskGripHandle({
   stepId,
   index,
@@ -1426,6 +1432,8 @@ export function SubtaskGripHandle({
     if (Platform.OS === "web") {
       return { panHandlers: {} };
     }
+    // Refs are only read inside gesture callbacks, never during render
+    // eslint-disable-next-line react-hooks/refs
     return PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
@@ -1660,36 +1668,25 @@ export function TaskAddPane({
 
   const themeColors = useTaskThemeColors();
 
-  // Sync prefillDueDate prop
-  useEffect(() => {
-    if (prefillDueDate !== undefined) {
-      setDueDate(prefillDueDate);
-    }
-  }, [prefillDueDate]);
+  // Sync prefillDueDate / selectedCategory props when they change
+  // (adjusted during render, not in an effect, to avoid an extra render pass)
+  const [syncedDueDateProp, setSyncedDueDateProp] = useState(prefillDueDate);
+  if (prefillDueDate !== syncedDueDateProp) {
+    setSyncedDueDateProp(prefillDueDate);
+    if (prefillDueDate !== undefined) setDueDate(prefillDueDate);
+  }
+  const [syncedCategoryProp, setSyncedCategoryProp] = useState<string | undefined>(undefined);
+  if (selectedCategory !== syncedCategoryProp) {
+    setSyncedCategoryProp(selectedCategory);
+    const name = parseCategoryParam(selectedCategory);
+    if (name) setCategory(name);
+  }
 
   // Notify parent of live draft title/date (for Calendar inline preview)
   useEffect(() => {
     onDraftChange?.({ title: taskTitle, dueDate });
   }, [taskTitle, dueDate, onDraftChange]);
 
-  // Sync selectedCategory prop if navigated from TaskCategoryList
-  useEffect(() => {
-    if (!selectedCategory) return;
-    try {
-      const parsed = JSON.parse(selectedCategory);
-      if (parsed && typeof parsed.categoryName === "string") {
-        const name = parsed.categoryName.trim();
-        if (name && name.toLowerCase() !== "inbox" && name !== "-") {
-          setCategory(name);
-        }
-      }
-    } catch {
-      const trimmed = selectedCategory.trim();
-      if (trimmed && trimmed.toLowerCase() !== "inbox" && trimmed !== "-") {
-        setCategory(trimmed);
-      }
-    }
-  }, [selectedCategory]);
 
   // Refresh shared editable options when parent screen focuses
   useEffect(() => {

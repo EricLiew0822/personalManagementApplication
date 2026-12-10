@@ -325,13 +325,6 @@ export function setActiveCurrencyDisplay(symbol: string, locale: string): void {
   activeCurrencyLocale = locale.trim() || "en-MY";
 }
 
-export function getActiveCurrencyDisplay(): { symbol: string; locale: string } {
-  return {
-    symbol: activeCurrencySymbol,
-    locale: activeCurrencyLocale,
-  };
-}
-
 // User input "12.5" → 1250 sen; null if invalid
 export function parseSen(input: string): number | null {
   const cleaned = input.replace(/,/g, "").trim();
@@ -351,9 +344,6 @@ export function formatSen(sen: number): string {
   });
   return `${sen < 0 ? "-" : ""}${activeCurrencySymbol} ${text}`;
 }
-
-// Legacy formatter (takes RM)
-export const formatRM = (value: number) => formatSen(Math.round(value * 100));
 
 // Prices may have 4 decimals (unit trusts)
 export function formatPrice(price: number): string {

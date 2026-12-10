@@ -17,7 +17,7 @@ import {
   TextInput as NativeTextInput,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import DateTimePicker from "@expo/ui/community/datetime-picker";
+import { DateTimePicker } from "@expo/ui/community/datetime-picker";
 import {
   collection,
   addDoc,
@@ -130,13 +130,6 @@ export function showTaskMessage(title: string, message: string) {
   } else {
     Alert.alert(title, message);
   }
-}
-
-export function getPriorityColor(priority?: string): string {
-  if (priority === "Urgent") return "#e74c3c";
-  if (priority === "High") return "#f39c12";
-  if (priority === "Medium") return "#3178C6";
-  return "#2ecc71";
 }
 
 export function formatDateToDDMMYYYY(date: Date): string {
@@ -2081,7 +2074,7 @@ export default function TaskListView({
     useState<boolean>(true);
   const [showConnectCalHint, setShowConnectCalHint] = useState<boolean>(false);
 
-  const sectionsScrollRef = useRef<ScrollView | null>(null);
+  const sectionsScrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
   const sectionOffsetsRef = useRef<Record<string, number>>({});
   const isProgrammaticScrollRef = useRef<boolean>(false);
   const pendingScrollDateStrRef = useRef<string | null>(null);

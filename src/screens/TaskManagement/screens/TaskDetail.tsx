@@ -51,6 +51,7 @@ import {
 } from "./TaskAdd";
 import { useTaskThemeColors } from "../hooks/taskTheme";
 import { auth, db } from "../../../config/firebase";
+import { showMessage } from "../../../utils/showMessage";
 
 export type { TaskComment };
 
@@ -66,14 +67,6 @@ const STATUS_DISPLAY_LABELS: Record<string, string> = {
   "In Progress": "In progress",
   Completed: "Done",
 };
-
-function showMessage(title: string, message: string) {
-  if (Platform.OS === "web") {
-    alert(`${title}: ${message}`);
-  } else {
-    Alert.alert(title, message);
-  }
-}
 
 function inferEffortFromMinutes(mins?: number): string {
   if (!mins || mins <= 0) return "";

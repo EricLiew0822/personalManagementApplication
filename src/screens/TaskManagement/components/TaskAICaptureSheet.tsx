@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
+import { useLatestRef } from "../../../hooks/useLatestRef";
 import {
   Modal,
   View,
@@ -122,9 +123,8 @@ export default function TaskAICaptureSheet({
   const webSpeechRecRef = useRef<any>(null);
   const webSpeechTranscriptRef = useRef<string>("");
   const voiceTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const isRecordingVoiceRef = useRef<boolean>(false);
+  const isRecordingVoiceRef = useLatestRef<boolean>(isRecordingVoice);
   const stopVoiceRef = useRef<(() => Promise<void>) | null>(null);
-  isRecordingVoiceRef.current = isRecordingVoice;
 
   const clearVoiceTimer = () => {
     if (voiceTimerRef.current) {
@@ -144,18 +144,25 @@ export default function TaskAICaptureSheet({
         }
         webSpeechRecRef.current = null;
       }
-      if (isRecordingVoiceRef.current && Platform.OS !== "web") {
+      if (audioRecorder.isRecording && Platform.OS !== "web") {
         void audioRecorder.stop().catch(() => {});
         void setAudioModeAsync({ allowsRecording: false }).catch(() => {});
       }
+    }
+  }, [audioRecorder, visible]);
+
+  // Reset sheet state on open / close (adjusted during render, not in the effect above)
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    setVoiceError(null);
+    if (visible) {
+      setNewStepInput("");
+    } else {
       setIsRecordingVoice(false);
       setVoiceSeconds(0);
-      setVoiceError(null);
-      return;
     }
-    setNewStepInput("");
-    setVoiceError(null);
-  }, [audioRecorder, visible]);
+  }
 
   useEffect(() => {
     return () => {
@@ -337,7 +344,9 @@ export default function TaskAICaptureSheet({
     }
   };
 
-  stopVoiceRef.current = handleStopVoiceCapture;
+  useLayoutEffect(() => {
+    stopVoiceRef.current = handleStopVoiceCapture;
+  });
 
   const formatVoiceTimer = (secs: number) =>
     `0:${String(secs).padStart(2, "0")}`;

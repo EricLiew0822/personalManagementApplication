@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useLatestRef } from "../../../hooks/useLatestRef";
 import {
   View,
   StyleSheet,
@@ -250,12 +251,11 @@ export default function TaskList({
   const navHistoryRef = useRef<
     { navSection: WorkspaceNavSection; activeProjectId: string; viewMode: string }[]
   >([]);
-  const currentNavStateRef = useRef({
+  const currentNavStateRef = useLatestRef({
     navSection,
     activeProjectId,
     viewMode,
   });
-  currentNavStateRef.current = { navSection, activeProjectId, viewMode };
   const editOpenedFromDetailRef = useRef<boolean>(false);
 
   const pushCurrentNavToHistory = useCallback(
@@ -277,7 +277,7 @@ export default function TaskList({
       }
       navHistoryRef.current = [...navHistoryRef.current.slice(-24), { ...cur }];
     },
-    []
+    [currentNavStateRef]
   );
 
   const handleSelectViewMode = useCallback(
@@ -967,7 +967,7 @@ export default function TaskList({
         setViewMode((prev) => (prev === "overview" ? "list" : prev));
       }
     },
-    [pushCurrentNavToHistory]
+    [currentNavStateRef, pushCurrentNavToHistory]
   );
 
   const handleLogoutModule = useCallback(() => {

@@ -92,22 +92,10 @@ export function Title({ children, style }: { children: ReactNode; style?: StyleP
   return <Text style={[s.title, style]}>{trNode(children)}</Text>;
 }
 
-export function Heading({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
-  const s = useStyles(styles);
-  const { trNode } = useAppPreferences();
-  return <Text style={[s.heading, style]}>{trNode(children)}</Text>;
-}
-
 export function Body({ children, muted, style }: { children: ReactNode; muted?: boolean; style?: StyleProp<TextStyle> }) {
   const s = useStyles(styles);
   const { trNode } = useAppPreferences();
   return <Text style={[s.body, muted && s.muted, style]}>{trNode(children)}</Text>;
-}
-
-export function Caption({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
-  const s = useStyles(styles);
-  const { trNode } = useAppPreferences();
-  return <Text style={[s.caption, style]}>{trNode(children)}</Text>;
 }
 
 export function Button({
@@ -369,17 +357,6 @@ export function Notice({ level, children }: { level: 'info' | 'warning'; childre
     <View style={{ flexDirection: 'row', gap: 8, borderRadius: radius.md, padding: 12, backgroundColor: warn ? c.warningSoft : c.infoSoft }}>
       <Ionicons name={warn ? 'alert-circle' : 'information-circle'} size={18} color={fg} style={{ marginTop: 1 }} />
       <Text style={{ flex: 1, color: fg, fontSize: font.small + 1, lineHeight: 20 }}>{trNode(children)}</Text>
-    </View>
-  );
-}
-
-export function SectionHeader({ title, right }: { title: string; right?: ReactNode }) {
-  const s = useStyles(styles);
-  const { tr } = useAppPreferences();
-  return (
-    <View style={s.sectionHeader}>
-      <Text style={s.sectionTitle}>{tr(title)}</Text>
-      {right}
     </View>
   );
 }

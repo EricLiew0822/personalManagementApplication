@@ -3,19 +3,10 @@
 // Charts and swatches are SVG: browsers drop background colours when printing, SVG colours survive
 import { MONTH_NAMES, formatSen, longDate, monthLabel, shortDate } from "../data/moneyShared";
 import { DashboardData, MonthFlow, axisText, niceMax } from "./dashboard";
+import { escapeHtml } from "../../../utils/text";
 
 const BLUE = "#2a78d6"; // Income
 const ORANGE = "#eb6834"; // Spent
-
-// Titles, categories and account names are user input; always escape before putting them in HTML
-export function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 // Bar with rounded top, flat on the baseline
 function column(x: number, y: number, w: number, h: number, color: string): string {

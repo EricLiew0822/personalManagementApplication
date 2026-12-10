@@ -22,7 +22,7 @@ type ProfileAction = "edit" | "qr" | "scan";
 const APP_VERSION = "1.0.0";
 
 /**
- * Account hub (Asana-style). Read-only overview that links to the existing
+ * Account hub. Read-only overview that links to the existing
  * Profile details (ProfileDetails stack route), Settings, About and Log out.
  * Uses the cached Firebase auth user only — no extra Firestore reads.
  */

@@ -2,7 +2,7 @@
 // Saved with a batched write: transaction doc + account balance (increment) succeed or fail together
 // AI: scan a receipt so Gemini reads merchant, amount, date and category (pre-fill only; saved on Add);
 //     "Suggest" proposes a category from the title / note (keywords first, AI as fallback)
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { ActivityIndicator, Alert, Platform, Switch, View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Text } from "react-native-rapi-ui";
@@ -71,8 +71,11 @@ export default function MoneyAdd({
   const today = money.today;
 
   const [type, setType] = useState<FormType>(route.params?.type ?? "expense");
-  const [accountId, setAccountId] = useState<string>(money.accounts[0]?.key ?? "");
-  const [toAccountId, setToAccountId] = useState<string>(money.accounts[1]?.key ?? "");
+  // Empty until the user picks; falls back to the first / second account (also once they load)
+  const [pickedAccountId, setAccountId] = useState<string>("");
+  const [pickedToAccountId, setToAccountId] = useState<string>("");
+  const accountId = pickedAccountId || money.accounts[0]?.key || "";
+  const toAccountId = pickedToAccountId || money.accounts[1]?.key || "";
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(today);
@@ -80,20 +83,11 @@ export default function MoneyAdd({
   const [note, setNote] = useState("");
   const [entryMethod, setEntryMethod] = useState<"manual" | "receipt">("manual");
   // one-off: auto-enabled for large amounts (stops once the user toggles it)
-  const [oneOff, setOneOff] = useState(false);
-  const [oneOffTouched, setOneOffTouched] = useState(false);
+  const [oneOffChoice, setOneOffChoice] = useState<boolean | null>(null); // null = not touched
   const oneOffSuggested = type === "expense" && shouldSuggestOneOff(parseSen(amount), money.spending.adsSen);
-  useEffect(() => {
-    if (!oneOffTouched) setOneOff(oneOffSuggested);
-  }, [oneOffSuggested, oneOffTouched]);
+  const oneOff = oneOffChoice ?? oneOffSuggested;
   const [scanNotice, setScanNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<null | "saving" | "scanning" | "suggesting">(null);
-
-  // Opened while data is loading: pick the default account once accounts arrive
-  useEffect(() => {
-    if (!accountId && money.accounts[0]) setAccountId(money.accounts[0].key);
-    if (!toAccountId && money.accounts[1]) setToAccountId(money.accounts[1].key);
-  }, [money.accounts]);
 
   const categories = type === "income" ? incomeCategories : expenseCategories;
   const accountOptions = money.accounts.map((a) => ({ label: a.name, value: a.key }));
@@ -110,8 +104,7 @@ export default function MoneyAdd({
     setNote("");
     setDate(today);
     setEntryMethod("manual");
-    setOneOff(false);
-    setOneOffTouched(false);
+    setOneOffChoice(null);
     setScanNotice(null);
   };
 
@@ -336,8 +329,7 @@ export default function MoneyAdd({
           <Switch
             value={oneOff}
             onValueChange={(v) => {
-              setOneOff(v);
-              setOneOffTouched(true);
+              setOneOffChoice(v);
             }}
           />
         </View>
@@ -392,7 +384,7 @@ export default function MoneyAdd({
       />
 
       <Muted style={{ marginTop: 10 }}>
-        Paying a recurring bill? Use "Mark as paid" in Recurring instead, so it is not counted
+        Paying a recurring bill? Use &ldquo;Mark as paid&rdquo; in Recurring instead, so it is not counted
         twice in your forecast.
       </Muted>
 
