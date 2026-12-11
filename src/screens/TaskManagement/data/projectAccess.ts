@@ -263,7 +263,7 @@ export function subscribeToAccessibleTasksForUser(
         }
       },
       (error) => {
-        console.log("Task onSnapshot listener error:", error);
+        console.warn("Task onSnapshot listener error:", error);
         onError?.(error);
       }
     )
@@ -311,7 +311,7 @@ export async function syncProjectMemberEmailsToTasks(
         projectOwnerId: task.projectOwnerId || ownerUid,
         memberEmails: normalizedTargetEmails,
       }).catch((error) => {
-        console.log("Failed to sync memberEmails for task:", task.key, error);
+        console.warn("Failed to sync memberEmails for task:", task.key, error);
       })
     )
   );

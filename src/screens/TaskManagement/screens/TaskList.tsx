@@ -448,7 +448,7 @@ export default function TaskList({
         void setDoc(doc(db, "TaskProject", uid), payload, {
           merge: true,
         }).catch((error) => {
-          console.log("Failed to save TaskProject settings:", error);
+          console.warn("Failed to save TaskProject settings:", error);
         });
       }
     },
@@ -547,7 +547,7 @@ export default function TaskList({
         });
       },
       (error) => {
-        console.log("Shared TaskProject onSnapshot error:", error);
+        console.warn("Shared TaskProject onSnapshot error:", error);
       }
     );
     return () => {
@@ -1159,7 +1159,7 @@ export default function TaskList({
           }
         },
         (error) => {
-          console.log("TaskProject onSnapshot error:", error);
+          console.warn("TaskProject onSnapshot error:", error);
         }
       );
       inviteUnsub = subscribeToIncomingInvitations(
@@ -1205,7 +1205,7 @@ export default function TaskList({
         const fileRef = ref(storage, attachmentURL);
         await deleteObject(fileRef);
       } catch (error) {
-        console.log("Failed to delete attachment:", attachmentURL, error);
+        console.warn("Failed to delete attachment:", attachmentURL, error);
       }
     },
     [storage]
@@ -1875,7 +1875,7 @@ export default function TaskList({
           return;
         }
       } catch (error) {
-        console.log("Failed to load mentioned task:", mention.taskKey, error);
+        console.warn("Failed to load mentioned task:", mention.taskKey, error);
       }
       showTaskMessage(
         "Task unavailable",

@@ -254,7 +254,7 @@ export function subscribeToIncomingInvitations(
       onUpdate(items);
     },
     (error) => {
-      console.log("Failed to listen to ProjectInvitation:", error);
+      console.warn("Failed to listen to ProjectInvitation:", error);
     }
   );
 }
@@ -399,7 +399,7 @@ export async function respondToProjectInvitation(
       }
     }
   } catch (error) {
-    console.log("Failed to update owner TaskProject on invite response:", error);
+    console.warn("Failed to update owner TaskProject on invite response:", error);
   }
 
   // On acceptance, grant task visibility by adding receiver's email to project tasks
@@ -438,12 +438,12 @@ export async function respondToProjectInvitation(
             projectOwnerId: t.projectOwnerId || invite.ownerUid,
             memberEmails: arrayUnion(normalizedReceiverEmail),
           }).catch((err) => {
-            console.log("Failed to grant task access on invite accept:", t.key, err);
+            console.warn("Failed to grant task access on invite accept:", t.key, err);
           })
         )
       );
     } catch (error) {
-      console.log("Failed to sync project tasks on invite accept:", error);
+      console.warn("Failed to sync project tasks on invite accept:", error);
     }
   }
 
@@ -499,7 +499,7 @@ export async function syncMemberRolesToInvitations(
       })
     );
   } catch (error) {
-    console.log("Failed to sync member roles to invitations:", error);
+    console.warn("Failed to sync member roles to invitations:", error);
   }
 }
 
@@ -668,7 +668,7 @@ export async function reconcileMissingOwnedProjects(
     );
     return mergedExtras;
   } catch (error) {
-    console.log("Failed to reconcile missing owned projects:", error);
+    console.warn("Failed to reconcile missing owned projects:", error);
     return null;
   }
 }

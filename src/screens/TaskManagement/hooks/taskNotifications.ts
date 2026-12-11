@@ -179,7 +179,7 @@ export async function scheduleTaskReminder(task: TaskItem): Promise<boolean> {
     });
     return true;
   } catch (error) {
-    console.log("Failed to schedule task reminder:", task.key, error);
+    console.warn("Failed to schedule task reminder:", task.key, error);
     return false;
   }
 }
@@ -198,7 +198,7 @@ export async function cancelAllTaskReminders(): Promise<void> {
       )
     );
   } catch (error) {
-    console.log("Failed to cancel task reminders:", error);
+    console.warn("Failed to cancel task reminders:", error);
   }
 }
 
@@ -238,7 +238,7 @@ export async function syncAllTaskReminders(
     }
     return scheduledCount;
   } catch (error) {
-    console.log("Failed to sync task reminders:", error);
+    console.warn("Failed to sync task reminders:", error);
     return 0;
   }
 }
@@ -284,7 +284,7 @@ export async function triggerInboxLocalNotification(input: {
     });
     return true;
   } catch (error) {
-    console.log("Failed to trigger Inbox local notification:", error);
+    console.warn("Failed to trigger Inbox local notification:", error);
     return false;
   }
 }

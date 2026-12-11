@@ -52,7 +52,7 @@ export function configureNotificationHandler(): void {
     });
     handlerConfigured = true;
   } catch (error) {
-    console.log("Failed to configure notification handler:", error);
+    console.warn("Failed to configure notification handler:", error);
   }
 }
 
@@ -63,7 +63,7 @@ export async function ensureChannel(key: ChannelKey): Promise<void> {
   try {
     await Notifications.setNotificationChannelAsync(id, { ...config, vibrationPattern: vibration });
   } catch (error) {
-    console.log(`Failed to create Android channel "${id}":`, error);
+    console.warn(`Failed to create Android channel "${id}":`, error);
   }
 }
 
@@ -92,7 +92,7 @@ export async function requestNotificationPermission(channel?: ChannelKey): Promi
     if (existing.status === "granted") return "granted";
     return normalize((await Notifications.requestPermissionsAsync()).status);
   } catch (error) {
-    console.log("Failed to request notification permissions:", error);
+    console.warn("Failed to request notification permissions:", error);
     return "denied";
   }
 }

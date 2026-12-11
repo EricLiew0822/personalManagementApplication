@@ -153,7 +153,7 @@ export async function dispatchCommentMentionNotifications(
       await addDoc(collection(db, "TaskMention"), payload);
       createdCount += 1;
     } catch (error) {
-      console.log("Failed to dispatch @mention notification:", error);
+      console.warn("Failed to dispatch @mention notification:", error);
     }
   }
 
@@ -191,7 +191,7 @@ export function subscribeToUserMentions(
       onUpdate(items);
     },
     (error) => {
-      console.log("Failed to listen to TaskMention:", error);
+      console.warn("Failed to listen to TaskMention:", error);
     }
   );
 }
@@ -204,7 +204,7 @@ export async function markMentionRead(
   try {
     await updateDoc(doc(db, "TaskMention", mentionId), { read: true });
   } catch (error) {
-    console.log("Failed to mark mention read:", mentionId, error);
+    console.warn("Failed to mark mention read:", mentionId, error);
   }
 }
 

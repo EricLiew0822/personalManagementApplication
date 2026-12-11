@@ -20,8 +20,8 @@ import {
   getPriorityScoreMeta,
   estimateSmartDurationMinutes,
   findRecommendedFreeSlots,
-  hasConfiguredGeminiKey,
 } from "../engines/taskIntelligence";
+import { hasGeminiApiKey } from "../../../config/gemini";
 
 // Text still grows with the phone's font size, but only up to a size the layout can hold
 const MAX_FONT_SCALE = 1.3;
@@ -133,7 +133,7 @@ export default function TaskSmartScheduleSheet({
 
   if (!visible) return null;
 
-  const geminiConfigured = hasConfiguredGeminiKey();
+  const geminiConfigured = hasGeminiApiKey();
 
   return (
     <Modal

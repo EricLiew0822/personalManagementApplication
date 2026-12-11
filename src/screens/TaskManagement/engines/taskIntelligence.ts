@@ -1,8 +1,6 @@
 import { TaskItem, TaskStep } from "../types/taskTypes";
 import {
   callGeminiContent,
-  getGeminiApiKey,
-  getGeminiModels,
   hasGeminiApiKey,
 } from "../../../config/gemini";
 
@@ -376,21 +374,18 @@ export function compareTasksByPriorityScore(
   return (a.taskTitle ?? "").localeCompare(b.taskTitle ?? "");
 }
 
-function getConfiguredGeminiKey(): string {
-  return getGeminiApiKey();
-}
-
-export function hasConfiguredGeminiKey(): boolean {
-  return hasGeminiApiKey();
-}
-
 function extractJsonObject(rawText: string): any {
   const cleaned = rawText
     .trim()
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "")
     .trim();
-  return JSON.parse(cleaned);
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    // Usually a reply cut off at the token limit
+    throw new Error("Gemini reply was incomplete");
+  }
 }
 
 /**
@@ -398,7 +393,6 @@ function extractJsonObject(rawText: string): any {
  * with automatic failover across lightweight Flash-Lite models.
  */
 async function callGeminiJsonWithFallback(params: {
-  apiKey: string;
   parts: Record<string, unknown>[];
   generationConfig: Record<string, unknown>;
   timeoutMs?: number;
@@ -407,8 +401,6 @@ async function callGeminiJsonWithFallback(params: {
     contents: [{ role: "user", parts: params.parts }],
     generationConfig: params.generationConfig,
     timeoutMs: params.timeoutMs ?? DEFAULT_AI_TIMEOUT_MS,
-    apiKeyOverride: params.apiKey,
-    modelsOverride: getGeminiModels(),
   });
   const parsed = extractJsonObject(result.text);
   return { parsed, model: result.model, elapsedSec: result.elapsedSec };
@@ -423,7 +415,6 @@ export async function rankTasksWithAI(
   options?: {
     forceRefresh?: boolean;
     timeoutMs?: number;
-    apiKeyOverride?: string;
   }
 ): Promise<PriorityInsightsResult> {
   const nowMs = Date.now();
@@ -445,8 +436,7 @@ export async function rankTasksWithAI(
     return baseline;
   }
 
-  const apiKey = (options?.apiKeyOverride ?? "").trim() || getConfiguredGeminiKey();
-  if (!apiKey) {
+  if (!hasGeminiApiKey()) {
     return {
       ...baseline,
       note: "Running zero-cost on-device S_i(t) engine (add EXPO_PUBLIC_GEMINI_API_KEY in .env to enable Gemini AI re-ranking).",
@@ -487,7 +477,7 @@ export async function rankTasksWithAI(
 
   const generationConfig: Record<string, unknown> = {
     temperature: 0.1,
-    maxOutputTokens: Math.min(1024, Math.max(192, compactTasks.length * 56)),
+    maxOutputTokens: Math.min(2048, Math.max(512, compactTasks.length * 90)),
     responseMimeType: "application/json",
     responseSchema: {
       type: "OBJECT",
@@ -512,7 +502,6 @@ export async function rankTasksWithAI(
 
   try {
     const { parsed, model, elapsedSec } = await callGeminiJsonWithFallback({
-      apiKey,
       parts: [{ text: prompt }],
       generationConfig,
       timeoutMs: options?.timeoutMs ?? DEFAULT_AI_TIMEOUT_MS,
@@ -1323,7 +1312,6 @@ export async function parseNaturalLanguageTaskWithAI(
   rawPrompt: string,
   options?: {
     timeoutMs?: number;
-    apiKeyOverride?: string;
     availableCategories?: string[];
   }
 ): Promise<ParsedNLPCompositeTask> {
@@ -1332,8 +1320,7 @@ export async function parseNaturalLanguageTaskWithAI(
   const baseline = parseNaturalLanguageTaskOnDevice(prompt, nowMs);
   if (!prompt) return baseline;
 
-  const apiKey = (options?.apiKeyOverride ?? "").trim() || getConfiguredGeminiKey();
-  if (!apiKey) {
+  if (!hasGeminiApiKey()) {
     return {
       ...baseline,
       note: "Parsed locally with zero-cost on-device NLP (add EXPO_PUBLIC_GEMINI_API_KEY in .env for Gemini AI decomposition).",
@@ -1405,7 +1392,6 @@ export async function parseNaturalLanguageTaskWithAI(
 
   try {
     const { parsed, model, elapsedSec } = await callGeminiJsonWithFallback({
-      apiKey,
       parts: [{ text: aiPrompt }],
       generationConfig,
       timeoutMs: options?.timeoutMs ?? DEFAULT_AI_TIMEOUT_MS,
@@ -1520,7 +1506,6 @@ export async function decomposeSubtasksWithAI(
   existingSteps: TaskStep[] = [],
   options?: {
     timeoutMs?: number;
-    apiKeyOverride?: string;
   }
 ): Promise<SubtaskDecompositionResult> {
   const trimmedTitle = title.trim();
@@ -1538,8 +1523,7 @@ export async function decomposeSubtasksWithAI(
     };
   }
 
-  const apiKey = (options?.apiKeyOverride ?? "").trim() || getConfiguredGeminiKey();
-  if (!apiKey) {
+  if (!hasGeminiApiKey()) {
     return {
       steps: fallbackSteps,
       source: "on-device",
@@ -1580,7 +1564,6 @@ export async function decomposeSubtasksWithAI(
 
   try {
     const { parsed, model, elapsedSec } = await callGeminiJsonWithFallback({
-      apiKey,
       parts: [{ text: aiPrompt }],
       generationConfig,
       timeoutMs: options?.timeoutMs ?? DEFAULT_AI_TIMEOUT_MS,
@@ -1637,7 +1620,6 @@ export async function parseVoiceTaskWithAI(
   mimeType: string = "audio/mp4",
   options?: {
     timeoutMs?: number;
-    apiKeyOverride?: string;
     availableCategories?: string[];
   }
 ): Promise<VoiceTaskParseResult> {
@@ -1650,9 +1632,7 @@ export async function parseVoiceTaskWithAI(
     };
   }
 
-  const apiKey =
-    (options?.apiKeyOverride ?? "").trim() || getConfiguredGeminiKey();
-  if (!apiKey) {
+  if (!hasGeminiApiKey()) {
     return {
       transcript: "",
       parsedTask: null,
@@ -1729,7 +1709,6 @@ export async function parseVoiceTaskWithAI(
 
   try {
     const { parsed, model, elapsedSec } = await callGeminiJsonWithFallback({
-      apiKey,
       parts: [
         {
           inlineData: {
@@ -2019,7 +1998,6 @@ export async function rankInboxUrgencyWithAI(
   options?: {
     forceRefresh?: boolean;
     timeoutMs?: number;
-    apiKeyOverride?: string;
   }
 ): Promise<InboxUrgencyResult> {
   const nowMs = Date.now();
@@ -2038,9 +2016,7 @@ export async function rankInboxUrgencyWithAI(
   const baseline = scoreInboxAlertsOnDevice(alerts, nowMs);
   if (alerts.length === 0) return baseline;
 
-  const apiKey =
-    (options?.apiKeyOverride ?? "").trim() || getConfiguredGeminiKey();
-  if (!apiKey) {
+  if (!hasGeminiApiKey()) {
     return {
       ...baseline,
       note: "Scored locally with on-device urgency engine (add EXPO_PUBLIC_GEMINI_API_KEY in .env for Gemini AI filtering).",
@@ -2055,8 +2031,10 @@ export async function rankInboxUrgencyWithAI(
     )
     .slice(0, 20);
 
-  const compactAlerts = topAlerts.map((a) => ({
-    id: a.id,
+  // Short ids ("1", "2", ...) keep Gemini's reply small; mapped back below
+  const alertIdByShortId = new Map(topAlerts.map((a, i) => [String(i + 1), a.id]));
+  const compactAlerts = topAlerts.map((a, i) => ({
+    id: String(i + 1),
     kind: a.kind,
     title: a.title.slice(0, 64),
     sub: a.subtitle.slice(0, 72),
@@ -2074,7 +2052,8 @@ export async function rankInboxUrgencyWithAI(
 
   const generationConfig: Record<string, unknown> = {
     temperature: 0.1,
-    maxOutputTokens: Math.min(1024, Math.max(220, compactAlerts.length * 52)),
+    // Room for every row's reason, including longer non-English text
+    maxOutputTokens: Math.min(2048, Math.max(512, compactAlerts.length * 90)),
     responseMimeType: "application/json",
     responseSchema: {
       type: "OBJECT",
@@ -2099,7 +2078,6 @@ export async function rankInboxUrgencyWithAI(
 
   try {
     const { parsed, model, elapsedSec } = await callGeminiJsonWithFallback({
-      apiKey,
       parts: [{ text: aiPrompt }],
       generationConfig,
       timeoutMs: options?.timeoutMs ?? DEFAULT_AI_TIMEOUT_MS,
@@ -2112,8 +2090,8 @@ export async function rankInboxUrgencyWithAI(
     let applied = 0;
 
     for (const item of list) {
-      const id = item?.id;
-      if (!id || typeof id !== "string" || !mergedMap[id]) continue;
+      const id = alertIdByShortId.get(String(item?.id ?? ""));
+      if (!id || !mergedMap[id]) continue;
       const base = mergedMap[id];
       const rawU = Number(item.u);
       const urgencyScore = isNaN(rawU)
@@ -2387,7 +2365,6 @@ export async function forecastDashboardBottlenecksWithAI(
   options?: {
     forceRefresh?: boolean;
     timeoutMs?: number;
-    apiKeyOverride?: string;
   }
 ): Promise<DashboardForecastResult> {
   const nowMs = Date.now();
@@ -2407,9 +2384,7 @@ export async function forecastDashboardBottlenecksWithAI(
   const activeTasks = tasks.filter((t) => t.status !== "Completed");
   if (activeTasks.length === 0) return baseline;
 
-  const apiKey =
-    (options?.apiKeyOverride ?? "").trim() || getConfiguredGeminiKey();
-  if (!apiKey) {
+  if (!hasGeminiApiKey()) {
     return {
       ...baseline,
       note: "Forecast computed on-device (add EXPO_PUBLIC_GEMINI_API_KEY in .env for Gemini AI bottleneck insights).",
@@ -2486,7 +2461,6 @@ export async function forecastDashboardBottlenecksWithAI(
 
   try {
     const { parsed, model, elapsedSec } = await callGeminiJsonWithFallback({
-      apiKey,
       parts: [{ text: aiPrompt }],
       generationConfig,
       timeoutMs: options?.timeoutMs ?? DEFAULT_AI_TIMEOUT_MS,
